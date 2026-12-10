@@ -258,9 +258,17 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
                 self.closeForReal()
                 return
             }
+            // The effect plays on its own copy of the window, so the window
+            // is really closed the moment the effect covers it, not when the
+            // effect ends. Particle effects (Burn (Compiz), Bonanza) can
+            // linger for seconds with a long particle life; closing only
+            // then used to shut the window again if it had been reopened in
+            // the meantime.
             EffectPlayer.playClose(self.settings.closeEffect, image: image, frame: window.frame,
-                                   onReady: { window.orderOut(nil) },
-                                   onComplete: { [weak self] in self?.closeForReal() })
+                                   onReady: { [weak self] in
+                                       window.orderOut(nil)
+                                       self?.closeForReal()
+                                   })
         }
         return false
     }
