@@ -254,17 +254,96 @@ Then confirm in the real app:
 
 ## 9. Adjustments
 
-In Preferences, on the Adjust tab with Wobbly selected:
+In Preferences, on the Adjust tab with Wobbly selected. These are Compiz's
+Wobbly options, with its defaults and ranges; Duration is ours.
 
-- **Duration:** how long the corners take to slide to the new frame on
-  maximize/restore/minimize (default 0.36s). The wobble itself then
-  settles at its own pace.
-- **Stiffness:** Compiz's `spring_k` (default 8). Higher is a firmer, faster
-  jiggle; lower is a looser, slower one.
-- **Friction:** Compiz's `friction` (default 3). Higher settles sooner;
-  lower wobbles for longer.
+- **Duration:** how long a maximize/restore/minimize takes to reach the new
+  frame (default 0.36s). The wobble itself then settles at its own pace.
+- **Spring K:** Compiz's `spring_k` (default 8, range 0.1–10). Higher gives a
+  firmer, faster jiggle; lower a looser, slower one.
+- **Friction:** Compiz's `friction` (default 3, range 0.1–10). Higher settles
+  sooner; lower wobbles for longer.
+- **Grid resolution / Min grid size:** Compiz's `grid_resolution` (default 8)
+  and `min_grid_size` (default 8 pt). The window is drawn as about
+  Grid resolution cells across, each at least Min grid size; the spring
+  model itself stays 4 × 4.
+- **Map effect:** Compiz's `map_effect`: None (default) or Shiver when a
+  window appears (after its open effect).
+- **Focus effect:** Compiz's `focus_effect`: None (default) or Shiver when a
+  window becomes active.
+- **Snap key / Snap inverted:** Compiz's `snap_key` (default Shift) and
+  `snap_inverted`. Snapping is on while the key is held, or while it isn't
+  if inverted.
+- **Maximize effect:** Compiz's `maximize_effect` (default on). Off, a
+  window maximizes and restores without wobbling.
 
-The "at rest" check scales with Stiffness (Compiz's force threshold of 20
-becomes 20 / stiffness of summed stretch), so a softer window isn't cut off
+The "at rest" check scales with Spring K. Compiz's force threshold of 20
+becomes 20 / Spring K of summed stretch, so a softer window isn't cut off
 mid-wobble.
 
+## 10. The rest of Compiz's Wobbly
+
+Ported from `plugins/wobbly.c` (compiz-reloaded):
+
+- **Shiver** (`modelAdjustObjectsForShiver`). Every free mass gets a push
+  outward from the window's centre: its offset normalised by the window's
+  size, times a random 0–7.5 pt per Compiz step. With the default friction
+  it's a quick jiggle of a few points that dies away in about 0.3 s, as in
+  Compiz. It runs as the Map effect, as the Focus effect, and from the
+  menu bar's **Shiver Window** (Compiz's `shiver` action).
+- **Snapping** (`modelStepObject`, `objectRelease*Edge`, `find*Edge`). An
+  edge mass moving toward an edge within 25 pt (`EDGE_DISTANCE`) is pulled
+  in, and sticks once it crosses it. It tears free when one step's worth of
+  spring pull exceeds 13 pt (`EDGE_VELOCITY`), jumping by twice that.
+  Targets:
+  - the edges of the screen's usable area;
+  - the facing edges of other on-screen windows. Their bounds are readable
+    without permission; this app's own windows are skipped.
+
+  Opposite edges exclude each other, as in Compiz. When a window is let go
+  while snapped, the grab is released and the window settles against the
+  edge; the real window is then moved to where the model came to rest.
+- **Maximize anchoring.** Maximize pins the four corners, as Compiz's
+  `modelAddEdgeAnchors` does. Restore pins only the middle anchor, Compiz's
+  object 5, a third of the way in. Dragging a maximized window moves its
+  four pinned corners together, so the body wobbles inside them.
+
+Where this departs from Compiz:
+
+- **Escape velocity.** Compiz also lowers a stuck edge's escape speed every
+  frame once the window is let go while still stretched
+  (`modelReduceEdgeEscapeVelocity`). Ported as is, the edge came loose at
+  once and the window's swing carried it past the edge it had just snapped
+  to (measured: x = −14 instead of 0). That step is left out.
+- **Shiver anchor.** Every shiver pins the middle anchor, as Compiz's Shiver
+  action does. Compiz's Map and Focus shivers leave the model free, which
+  lets the window drift a few points.
+- **Resizing.** Compiz wobbles a window live while it's being resized,
+  because it draws the real window every frame. On macOS the window's
+  content is redrawn live during a resize, so a snapshot can't stand in for
+  it. Instead the wobble starts when the resize ends: each edge's speed over
+  the last ~60 ms becomes the masses' velocity, and the corner that moved
+  least is held still. The dragged side overshoots and springs back. A
+  resize that came to a stop before release has no momentum and doesn't
+  wobble.
+- **Window matches.** Compiz's per-window-type matches (`map_window_match`,
+  `focus_window_match`, `grab_window_match`, `move_window_match`) aren't
+  offered. Without the Accessibility permission only this app's own windows
+  are affected.
+
+### Focus effects (core animation plugin)
+
+The Focus tab (and the menu bar's Focus Effect) offers Compiz's focus
+animations: None (default), Wave and Dodge, 0.3 s by default.
+
+- **Wave:** the Wave effect's wave runs down the window once, with no fade.
+  It uses the same Wave width and Amplitude options.
+- **Dodge:** other windows overlapping the newly active one step out of its
+  way, by the shortest route plus Gap ratio × 40 pt, and back.
+  - Compiz's `dodge_gap_ratio` (default 0.5) is kept, but the exact gap it
+    makes is our reading of it.
+  - It can only move this app's own windows, so it's invisible until there
+    are two of them, or until the Accessibility path is in place.
+
+A click that focuses a window runs its focus effects on release, and not at
+all if the click becomes a drag, so a focus effect never fights a drag.

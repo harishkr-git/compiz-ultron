@@ -139,7 +139,9 @@ final class CompizMesh: MeshAnimation {
             let position = -halfWidth + p * (h + 2 * halfWidth)
             let d = y0 - position
             let z = abs(d) < halfWidth ? amp * (cos(d * .pi / halfWidth) + 1) / 2 : 0
-            return MeshPoint(position: screenPoint(x0, y0, zPoints(z, context), frame: frame), alpha: endFade(t))
+            // As a focus effect the window stays fully visible throughout.
+            let alpha = option("focus", 0) >= 0.5 ? 1 : endFade(t)
+            return MeshPoint(position: screenPoint(x0, y0, zPoints(z, context), frame: frame), alpha: alpha)
 
         case .horizontalFolds:
             // horizontalfold.c: rows alternate between the fold peaks (z 0)

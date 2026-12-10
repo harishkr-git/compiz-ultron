@@ -26,7 +26,9 @@ final class EffectSettingsView: NSStackView {
 
         let parameters = effect.parameters
         guard !parameters.isEmpty else {
-            let note = NSTextField(labelWithString: "No adjustments — macOS's own animation is used.")
+            let text = effect is FocusEffect ? "No effect when a window becomes active."
+                                             : "No adjustments — macOS's own animation is used."
+            let note = NSTextField(labelWithString: text)
             note.textColor = .secondaryLabelColor
             addArrangedSubview(note)
             return

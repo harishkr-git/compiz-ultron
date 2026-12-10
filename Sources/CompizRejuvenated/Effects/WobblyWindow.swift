@@ -1,9 +1,11 @@
 import AppKit
+import simd
 
 /// An NSWindow whose maximize (zoom), minimize and title-bar drags play the
 /// chosen adjust effect (Settings.adjustEffect) instead of the system's own:
-/// - Wobbly: a Compiz-style spring mesh (WobblyMesh) for zoom/minimize and
-///   while dragging.
+/// - Wobbly: a Compiz-style spring mesh (WobblyMesh) for zoom/minimize,
+///   while dragging (snapping to edges with the snap key), after a resize,
+///   and Compiz's Shiver on open, on focus or from the menu bar.
 /// - Glide: a smooth eased resize for zoom/minimize; drags are normal.
 /// - System Default: AppKit's own behaviour.
 ///
@@ -34,6 +36,34 @@ final class WobblyWindow: NSWindow {
     private var isGliding = false
     private var mesh: WobblyMesh?
     private var drag: Drag?
+    private var snapTargets: WobblyMesh.SnapTargets?
+    /// The window became key on a mouse press: its focus effects wait for
+    /// the release, and are dropped if the press turns into a drag.
+    private var focusEffectPending = false
+    private var resizeSamples: [(time: CFTimeInterval, frame: NSRect)] = []
+
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
+                  backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(liveResizeStarted),
+                           name: NSWindow.willStartLiveResizeNotification, object: self)
+        center.addObserver(self, selector: #selector(resized), name: NSWindow.didResizeNotification, object: self)
+        center.addObserver(self, selector: #selector(liveResizeEnded),
+                           name: NSWindow.didEndLiveResizeNotification, object: self)
+    }
+
+    private var wobblyValues: EffectValues { Settings.shared.values(for: AdjustEffect.wobbly) }
+
+    /// A wobbly mesh over this window with the Wobbly effect's settings.
+    private func makeMesh(image: CGImage, frame: NSRect, screen: NSScreen,
+                          onReady: @escaping () -> Void, onSettled: @escaping () -> Void) -> WobblyMesh? {
+        let values = wobblyValues
+        return WobblyMesh(image: image, frame: frame, screen: screen, cornerRadius: windowCornerRadius(self),
+                          stiffness: values["stiffness"], friction: values["friction"],
+                          gridResolution: Int(values["gridResolution"]), minGridSize: values["minGridSize"],
+                          onReady: onReady, onSettled: onSettled)
+    }
 
     private var effect: AdjustEffect? {
         let settings = Settings.shared
@@ -51,6 +81,7 @@ final class WobblyWindow: NSWindow {
         mesh?.finishNow()
 
         let target: NSRect
+        let restoring = savedFrame != nil
         if let saved = savedFrame {
             target = saved
             savedFrame = nil
@@ -58,7 +89,15 @@ final class WobblyWindow: NSWindow {
             savedFrame = frame
             target = screen.visibleFrame
         }
-        adjust(to: target, isMinimize: false, effect: effect, screen: screen)
+        // Compiz's Maximize Effect off: the window just maximizes/restores.
+        if effect == .wobbly, !wobblyValues.isOn("maximizeEffect") {
+            setFrame(target, display: true)
+            return
+        }
+        // Compiz pins a maximized window's corners, and an un-maximized one
+        // by its middle anchor.
+        adjust(to: target, isMinimize: false, effect: effect, screen: screen,
+               anchor: restoring ? .middle : .corners)
     }
 
     override func miniaturize(_ sender: Any?) {
@@ -85,7 +124,8 @@ final class WobblyWindow: NSWindow {
         super.performClose(sender)
     }
 
-    private func adjust(to targetFrame: NSRect, isMinimize: Bool, effect: AdjustEffect, screen: NSScreen) {
+    private func adjust(to targetFrame: NSRect, isMinimize: Bool, effect: AdjustEffect, screen: NSScreen,
+                        anchor: WobblyMesh.TransformAnchor = .corners) {
         let startFrame = frame
         // Set for the capture too, not just the glide: a second click
         // landing during the capture mustn't start another adjust.
@@ -120,14 +160,13 @@ final class WobblyWindow: NSWindow {
             switch effect {
             case .wobbly:
                 self.isGliding = false
-                self.mesh = WobblyMesh(image: image, frame: startFrame, screen: screen, cornerRadius: windowCornerRadius(self),
-                                       stiffness: values["stiffness"], friction: values["friction"],
-                                       onReady: onReady,
-                                       onSettled: { [weak self] in
-                                           self?.finishAdjust(to: targetFrame, from: startFrame, isMinimize: isMinimize)
-                                           self?.mesh = nil
-                                       })
-                self.mesh?.transform(to: targetFrame, duration: values.duration)
+                self.mesh = self.makeMesh(image: image, frame: startFrame, screen: screen,
+                                          onReady: onReady,
+                                          onSettled: { [weak self] in
+                                              self?.finishAdjust(to: targetFrame, from: startFrame, isMinimize: isMinimize)
+                                              self?.mesh = nil
+                                          })
+                self.mesh?.transform(to: targetFrame, duration: values.duration, anchor: anchor)
                 if self.mesh == nil {
                     placeholder?.orderOut(nil)
                     self.finishAdjust(to: targetFrame, from: startFrame, isMinimize: isMinimize)
@@ -217,9 +256,19 @@ final class WobblyWindow: NSWindow {
         case .leftMouseDragged where drag != nil:
             continueDrag()
         case .leftMouseUp where drag != nil:
-            if drag?.hasMoved == true { mesh?.release() }
+            if drag?.hasMoved == true {
+                mesh?.release()
+                focusEffectPending = false
+            }
             drag?.capture?.cancel()
             drag = nil
+            runPendingFocusEffect()
+        case .flagsChanged where drag?.hasMoved == true:
+            updateSnapping()
+            super.sendEvent(event)
+        case .leftMouseUp:
+            super.sendEvent(event)
+            runPendingFocusEffect()
         default:
             super.sendEvent(event)
         }
@@ -269,6 +318,8 @@ final class WobblyWindow: NSWindow {
             guard hypot(mouse.x - drag.startMouse.x, mouse.y - drag.startMouse.y) >= 3 else { return }
             drag.hasMoved = true
             self.drag = drag
+            focusEffectPending = false
+            snapTargets = currentSnapTargets()
             beginMeshDrag()
         }
 
@@ -278,13 +329,15 @@ final class WobblyWindow: NSWindow {
         newFrame = constrainFrameRect(newFrame, to: screen)
         setFrameOrigin(newFrame.origin)
         mesh?.move(windowOrigin: newFrame.origin)
+        updateSnapping()
     }
 
     private func beginMeshDrag() {
         // Grabbing again while the last drag is still wobbling keeps the
         // same mesh (and its motion) — the window hasn't changed since.
         if let mesh {
-            mesh.grab(at: NSEvent.mouseLocation, windowOrigin: frame.origin)
+            mesh.grab(at: NSEvent.mouseLocation, windowOrigin: frame.origin, maximized: savedFrame != nil)
+            updateSnapping()
             return
         }
         guard let capture = drag?.capture else { return }
@@ -293,17 +346,230 @@ final class WobblyWindow: NSWindow {
         // simply follows the mouse; the mesh then takes over where it is.
         Task { @MainActor [weak self] in
             let image = await capture.value
-            guard let self, let image, let screen = self.screen, self.drag != nil, self.mesh == nil else { return }
-            let values = Settings.shared.values(for: AdjustEffect.wobbly)
-            self.mesh = WobblyMesh(image: image, frame: self.frame, screen: screen,
-                                   cornerRadius: windowCornerRadius(self),
-                                   stiffness: values["stiffness"], friction: values["friction"],
+            guard let self, self.drag != nil else { return }
+            // A shiver may have started a mesh meanwhile: take hold of it.
+            if let mesh = self.mesh {
+                mesh.grab(at: NSEvent.mouseLocation, windowOrigin: self.frame.origin, maximized: self.savedFrame != nil)
+                self.updateSnapping()
+                return
+            }
+            guard let image, let screen = self.screen else { return }
+            self.mesh = self.makeMesh(image: image, frame: self.frame, screen: screen,
+                                      onReady: { [weak self] in self?.alphaValue = 0 },
+                                      onSettled: { [weak self] in self?.meshSettled() })
+            self.mesh?.grab(at: NSEvent.mouseLocation, windowOrigin: self.frame.origin,
+                            maximized: self.savedFrame != nil)
+            self.updateSnapping()
+        }
+    }
+
+    /// The wobble died down: show the real window — where the model ended
+    /// up, if it was let go snapped to an edge.
+    private func meshSettled() {
+        if let mesh, mesh.floatsFree { setFrameOrigin(mesh.restingOrigin) }
+        alphaValue = 1
+        mesh = nil
+    }
+
+    // MARK: - Snapping
+
+    /// Compiz's snap toggle: snapping is on while the snap key is held, or,
+    /// with Snap Inverted, while it isn't.
+    private func updateSnapping() {
+        guard let mesh, drag?.hasMoved == true else { return }
+        let values = wobblyValues
+        let keys: [NSEvent.ModifierFlags] = [.shift, .control, .option, .command]
+        let key = keys[min(max(Int(values["snapKey"]), 0), keys.count - 1)]
+        let held = NSEvent.modifierFlags.contains(key)
+        let enabled = held != values.isOn("snapInverted")
+        mesh.setSnapping(enabled ? snapTargets : nil)
+    }
+
+    /// What a dragged window can snap to: the screen's usable area and the
+    /// facing edges of other windows on screen. Window bounds are readable
+    /// without any permission; this app's own windows are skipped.
+    private func currentSnapTargets() -> WobblyMesh.SnapTargets {
+        var targets = WobblyMesh.SnapTargets(vertical: [], horizontal: [])
+        if let area = screen?.visibleFrame {
+            targets.vertical += [(Float(area.minX), Float(area.minY), Float(area.maxY)),
+                                 (Float(area.maxX), Float(area.minY), Float(area.maxY))]
+            targets.horizontal += [(Float(area.minY), Float(area.minX), Float(area.maxX)),
+                                   (Float(area.maxY), Float(area.minX), Float(area.maxX))]
+        }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  (info[kCGWindowOwnerPID as String] as? Int32) != ownPID,
+                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = bounds["X"], let y = bounds["Y"], let w = bounds["Width"], let h = bounds["Height"],
+                  w > 1, h > 1 else { continue }
+            // Quartz window bounds are top-left based; flip to AppKit's.
+            let r = CGRect(x: x, y: primaryHeight - y - h, width: w, height: h)
+            // A west edge snaps to another window's east edge, and so on.
+            targets.vertical += [(Float(r.maxX), Float(r.minY), Float(r.maxY)),
+                                 (Float(r.minX), Float(r.minY), Float(r.maxY))]
+            targets.horizontal += [(Float(r.maxY), Float(r.minX), Float(r.maxX)),
+                                   (Float(r.minY), Float(r.minX), Float(r.maxX))]
+        }
+        return targets
+    }
+
+    // MARK: - Shiver (Compiz's Map Effect, Focus Effect and Shiver action)
+
+    /// Makes the window shiver in place.
+    func shiver() {
+        guard Settings.shared.isEnabled, isVisible, !isGliding, drag == nil else { return }
+        if let mesh {
+            mesh.shiver()
+            return
+        }
+        guard alphaValue == 1 else { return }
+        Task { @MainActor [weak self] in
+            guard let self, let image = await captureOwnWindow(self), let screen = self.screen,
+                  self.mesh == nil, self.drag == nil else { return }
+            self.mesh = self.makeMesh(image: image, frame: self.frame, screen: screen,
+                                      onReady: { [weak self] in self?.alphaValue = 0 },
+                                      onSettled: { [weak self] in self?.meshSettled() })
+            self.mesh?.shiver()
+        }
+    }
+
+    /// The window has just appeared (after any open effect): Wobbly's Map
+    /// Effect.
+    func didMap() {
+        guard effect == .wobbly, Int(wobblyValues["mapEffect"]) == 1 else { return }
+        shiver()
+    }
+
+    // MARK: - Focus effects
+
+    override func becomeKey() {
+        super.becomeKey()
+        guard Settings.shared.isEnabled, isVisible, alphaValue == 1 else { return }
+        if NSEvent.pressedMouseButtons != 0 {
+            focusEffectPending = true
+        } else {
+            runFocusEffects()
+        }
+    }
+
+    private func runPendingFocusEffect() {
+        guard focusEffectPending else { return }
+        focusEffectPending = false
+        runFocusEffects()
+    }
+
+    /// Wobbly's Focus Effect (Shiver), then the focus animation (Wave or
+    /// Dodge) of Compiz's core animation plugin.
+    private func runFocusEffects() {
+        guard mesh == nil, !isGliding, drag == nil else { return }
+        if effect == .wobbly, Int(wobblyValues["focusEffect"]) == 1 {
+            shiver()
+            return
+        }
+        let focus = Settings.shared.focusEffect
+        let values = Settings.shared.values(for: focus)
+        switch focus {
+        case .none:
+            break
+        case .wave:
+            playFocusWave(values)
+        case .dodge:
+            dodgeOtherWindows(values)
+        }
+    }
+
+    /// Compiz's Wave as a focus effect: one wave runs down the window,
+    /// which stays fully visible.
+    private func playFocusWave(_ values: EffectValues) {
+        Task { @MainActor [weak self] in
+            guard let self, let image = await captureOwnWindow(self), self.mesh == nil, !self.isGliding else { return }
+            var options = values.floatOptions
+            options["focus"] = 1
+            let frame = self.frame
+            MeshEffectOverlay.play(CompizMesh(.wave, options: options), image: image, frame: frame,
+                                   duration: values.duration, tuning: MeshEffect.Tuning(), reversed: true,
                                    onReady: { [weak self] in self?.alphaValue = 0 },
-                                   onSettled: { [weak self] in
-                                       self?.alphaValue = 1
-                                       self?.mesh = nil
-                                   })
-            self.mesh?.grab(at: NSEvent.mouseLocation, windowOrigin: self.frame.origin)
+                                   onComplete: { [weak self] in self?.alphaValue = 1 })
+        }
+    }
+
+    /// Compiz's Dodge: other windows overlapping this one step out of its
+    /// way and back. Only this app's own windows can be moved without the
+    /// Accessibility permission.
+    private func dodgeOtherWindows(_ values: EffectValues) {
+        let gap = CGFloat(values["gapRatio"]) * 40
+        let half = values.duration / 2
+        for other in NSApp.windows.compactMap({ $0 as? WobblyWindow })
+        where other !== self && other.isVisible && other.frame.intersects(frame) {
+            let o = other.frame, f = frame
+            // The shortest way out of this window's rect, plus the gap.
+            let moves = [CGVector(dx: f.minX - o.maxX - gap, dy: 0), CGVector(dx: f.maxX - o.minX + gap, dy: 0),
+                         CGVector(dx: 0, dy: f.minY - o.maxY - gap), CGVector(dx: 0, dy: f.maxY - o.minY + gap)]
+            guard let move = moves.min(by: { hypot($0.dx, $0.dy) < hypot($1.dx, $1.dy) }) else { continue }
+            let home = o
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = half
+                other.animator().setFrame(o.offsetBy(dx: move.dx, dy: move.dy), display: true)
+            }, completionHandler: {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = half
+                    other.animator().setFrame(home, display: true)
+                }
+            })
+        }
+    }
+
+    // MARK: - Wobble after resizing
+
+    @objc private func liveResizeStarted() {
+        resizeSamples = [(CACurrentMediaTime(), frame)]
+    }
+
+    @objc private func resized() {
+        guard inLiveResize else { return }
+        resizeSamples.append((CACurrentMediaTime(), frame))
+        if resizeSamples.count > 30 { resizeSamples.removeFirst(resizeSamples.count - 30) }
+    }
+
+    /// Compiz wobbles a window while it's being resized. Here the window's
+    /// content is redrawn live during a resize, so a snapshot can't stand in
+    /// for it; instead the wobble starts when the resize ends, carrying each
+    /// edge's last momentum — the dragged side overshoots and springs back,
+    /// the opposite corner held still.
+    @objc private func liveResizeEnded() {
+        let samples = resizeSamples
+        resizeSamples = []
+        guard effect == .wobbly, mesh == nil, !isGliding, let last = samples.last,
+              let first = samples.last(where: { last.time - $0.time >= 0.06 }) ?? samples.first,
+              last.time - first.time > 0.01, CACurrentMediaTime() - last.time < 0.15 else { return }
+        let dt = CGFloat(last.time - first.time)
+        let left = Float((last.frame.minX - first.frame.minX) / dt)
+        let right = Float((last.frame.maxX - first.frame.maxX) / dt)
+        let bottom = Float((last.frame.minY - first.frame.minY) / dt)
+        let top = Float((last.frame.maxY - first.frame.maxY) / dt)
+        guard max(abs(left), abs(right), abs(bottom), abs(top)) > 40 else { return }
+
+        // Per mass (row 0 at the top): the momentum of the edges around it.
+        var perMass: [SIMD2<Float>] = []
+        for j in 0..<4 {
+            for i in 0..<4 {
+                let u = Float(i) / 3, v = Float(j) / 3
+                perMass.append(SIMD2(left * (1 - u) + right * u, top * (1 - v) + bottom * v))
+            }
+        }
+        let still = [0, 3, 12, 15].min { simd_length(perMass[$0]) < simd_length(perMass[$1]) } ?? 0
+
+        Task { @MainActor [weak self] in
+            guard let self, let image = await captureOwnWindow(self), let screen = self.screen,
+                  self.mesh == nil, !self.inLiveResize else { return }
+            self.mesh = self.makeMesh(image: image, frame: self.frame, screen: screen,
+                                      onReady: { [weak self] in self?.alphaValue = 0 },
+                                      onSettled: { [weak self] in self?.meshSettled() })
+            self.mesh?.fling(velocities: perMass, pinning: [still])
         }
     }
 }

@@ -273,14 +273,43 @@ extension AdjustEffect: TunableEffect {
     var parameters: [EffectParameter] {
         switch self {
         case .wobbly:
-            // Compiz's wobbly plugin defaults: spring_k 8, friction 3.
+            // Compiz's wobbly plugin options, with its defaults and ranges
+            // (the duration, of a maximize/minimize, is ours).
             return [.duration(0.36),
-                    .slider("stiffness", "Stiffness", 2...20, 8, format: "%.1f"),
-                    .slider("friction", "Friction", 0.5...8, 3, format: "%.1f")]
+                    .slider("stiffness", "Spring K", 0.1...10, 8, format: "%.1f"),
+                    .slider("friction", "Friction", 0.1...10, 3, format: "%.1f"),
+                    .slider("gridResolution", "Grid resolution", 1...64, 8, format: "%.0f"),
+                    .slider("minGridSize", "Min grid size", 4...128, 8, format: "%.0f pt"),
+                    .choice("mapEffect", "Map effect", ["None", "Shiver"]),
+                    .choice("focusEffect", "Focus effect", ["None", "Shiver"]),
+                    .choice("snapKey", "Snap key", ["Shift", "Control", "Option", "Command"]),
+                    .toggle("maximizeEffect", "Maximize effect", true),
+                    .toggle("snapInverted", "Snap inverted")]
         case .glide:
             return [.duration(0.6)]
         case .systemDefault:
             return []
+        }
+    }
+}
+
+// MARK: - Focus effects
+
+extension FocusEffect: TunableEffect {
+    var settingsKey: String { "focus." + rawValue }
+
+    /// Compiz's options: Wave shares the Wave effect's width and amplitude;
+    /// Dodge has its gap ratio. Compiz's focus duration default is 300 ms.
+    var parameters: [EffectParameter] {
+        switch self {
+        case .none:
+            return []
+        case .wave:
+            return [.duration(0.3),
+                    .slider("width", "Wave width", 0.02...3, 0.7, format: "%.2f"),
+                    .slider("ampMult", "Amplitude", -20...20, 1, format: "%.1f")]
+        case .dodge:
+            return [.duration(0.3), .slider("gapRatio", "Gap ratio", 0...1, 0.5, format: "%.2f")]
         }
     }
 }

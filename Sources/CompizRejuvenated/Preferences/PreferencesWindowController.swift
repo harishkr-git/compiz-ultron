@@ -13,6 +13,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let closePopup = NSPopUpButton()
     private let openPopup = NSPopUpButton()
     private let adjustPopup = NSPopUpButton()
+    private let focusPopup = NSPopUpButton()
+    private let focusSettings = EffectSettingsView()
     private let closeSettings = EffectSettingsView()
     private let openSettings = EffectSettingsView()
     private let adjustSettings = EffectSettingsView()
@@ -75,6 +77,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         for effect in AdjustEffect.allCases {
             adjustPopup.addItem(withTitle: effect.displayName)
         }
+        for effect in FocusEffect.allCases {
+            focusPopup.addItem(withTitle: effect.displayName)
+        }
+        focusPopup.target = self
+        focusPopup.action = #selector(focusEffectChanged)
 
         closePopup.target = self
         closePopup.action = #selector(closeEffectChanged)
@@ -112,6 +119,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         tabs.addTabViewItem(effectTab("Close", picker: closePopup, settings: closeSettings))
         tabs.addTabViewItem(effectTab("Open", picker: openPopup, settings: openSettings))
         tabs.addTabViewItem(effectTab("Adjust", picker: adjustPopup, settings: adjustSettings))
+        tabs.addTabViewItem(effectTab("Focus", picker: focusPopup, settings: focusSettings))
         tabs.translatesAutoresizingMaskIntoConstraints = false
         tabs.widthAnchor.constraint(equalToConstant: 420).isActive = true
         tabs.heightAnchor.constraint(equalToConstant: 340).isActive = true
@@ -188,6 +196,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         closeSettings.show(settings.closeEffect)
         openSettings.show(settings.openEffect)
         adjustSettings.show(settings.adjustEffect)
+        focusPopup.selectItem(at: FocusEffect.allCases.firstIndex(of: settings.focusEffect) ?? 0)
+        focusSettings.show(settings.focusEffect)
         excludedTextView.string = settings.excludedBundleIDs.sorted().joined(separator: "\n")
         accessibilityStatusLabel.stringValue = PermissionsManager.isAccessibilityTrusted ? "Granted" : "Not granted"
         screenRecordingStatusLabel.stringValue = CGPreflightScreenCaptureAccess() ? "Granted" : "Not granted"
@@ -220,8 +230,18 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
                 return
             }
             EffectPlayer.playOpen(self.settings.openEffect, image: image, frame: window.frame,
-                                  onComplete: { window.alphaValue = 1 })
+                                  onComplete: {
+                                      window.alphaValue = 1
+                                      // Wobbly's Map Effect, once the window is really up.
+                                      (window as? WobblyWindow)?.didMap()
+                                  })
         }
+    }
+
+    /// Choices made from the menu bar while this window was open show up
+    /// as soon as it's back in front.
+    func windowDidBecomeKey(_ notification: Notification) {
+        reloadFromSettings()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -263,6 +283,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     @objc private func adjustEffectChanged() {
         settings.adjustEffect = AdjustEffect.allCases[adjustPopup.indexOfSelectedItem]
         adjustSettings.show(settings.adjustEffect)
+    }
+
+    @objc private func focusEffectChanged() {
+        settings.focusEffect = FocusEffect.allCases[focusPopup.indexOfSelectedItem]
+        focusSettings.show(settings.focusEffect)
     }
 
     @objc private func openEffectChanged() {

@@ -13,6 +13,7 @@ final class Settings: ObservableObject {
         static let closeEffect = "closeEffect"
         static let openEffect = "openEffect"
         static let adjustEffect = "adjustEffect"
+        static let focusEffect = "focusEffect"
         static let effectParameters = "effectParameters"
         static let excludedBundleIDs = "excludedBundleIDs"
     }
@@ -33,6 +34,10 @@ final class Settings: ObservableObject {
         didSet { defaults.set(adjustEffect.rawValue, forKey: Key.adjustEffect) }
     }
 
+    @Published var focusEffect: FocusEffect {
+        didSet { defaults.set(focusEffect.rawValue, forKey: Key.focusEffect) }
+    }
+
     /// Each effect's adjustments, keyed by `TunableEffect.settingsKey`,
     /// then parameter key. Anything missing falls back to its default.
     @Published private var effectParameters: [String: [String: [Double]]] {
@@ -49,6 +54,7 @@ final class Settings: ObservableObject {
         self.closeEffect = CloseEffect(rawValue: defaults.string(forKey: Key.closeEffect) ?? "") ?? .burn
         self.openEffect = OpenEffect(rawValue: defaults.string(forKey: Key.openEffect) ?? "") ?? .energize
         self.adjustEffect = AdjustEffect(rawValue: defaults.string(forKey: Key.adjustEffect) ?? "") ?? .wobbly
+        self.focusEffect = FocusEffect(rawValue: defaults.string(forKey: Key.focusEffect) ?? "") ?? .none
         self.effectParameters = defaults.dictionary(forKey: Key.effectParameters) as? [String: [String: [Double]]] ?? [:]
         self.excludedBundleIDs = Set(defaults.stringArray(forKey: Key.excludedBundleIDs) ?? [])
     }

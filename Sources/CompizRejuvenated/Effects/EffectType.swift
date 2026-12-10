@@ -137,6 +137,24 @@ enum AdjustEffect: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// What happens when a window becomes the active one — the focus effects of
+/// Compiz's core animation plugin (its default is None).
+enum FocusEffect: String, CaseIterable, Identifiable, Codable {
+    case none
+    case wave
+    case dodge
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .none: return "None"
+        case .wave: return "Wave"
+        case .dodge: return "Dodge"
+        }
+    }
+}
+
 /// Which direction an effect plays: close effects burn/fade a frozen
 /// screenshot *away*, open effects reveal a freshly captured window *in*.
 enum EffectDirection {
