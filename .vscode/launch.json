@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:compiz}",
+            "name": "Debug CompizRejuvenated",
+            "target": "CompizRejuvenated",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug CompizRejuvenated"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:compiz}",
+            "name": "Release CompizRejuvenated",
+            "target": "CompizRejuvenated",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release CompizRejuvenated"
+        }
+    ]
+}

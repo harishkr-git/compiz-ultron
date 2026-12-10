@@ -1,0 +1,8 @@
+# SwiftPM build output
+.build/
+# The assembled app bundle (Scripts/build_app.sh builds it)
+*.app/
+# macOS Finder metadata
+.DS_Store
+# Another tool's activity log, not part of the app
+investigation.cany/
