@@ -115,6 +115,7 @@ Scripts/shot.sh                   self-screenshot helper, see Docs/EFFECT_DEVELO
 Docs/EFFECT_DEVELOPMENT.md        shader + testing lessons for building new effects
 Docs/INCINERATE.md                how the Incinerate close effect was matched to its reference
 Docs/COMPIZ_EFFECTS.md            the Compiz ports: sources, renderers, and where they differ
+Docs/RETROSPECTIVE.md             what we'd do differently if we rebuilt the project from scratch
 Docs/WOBBLY.md                    how the wobbly adjust effect's physics was built
 ```
 
