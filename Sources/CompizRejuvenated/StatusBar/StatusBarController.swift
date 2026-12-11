@@ -26,7 +26,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         let closeMenu = NSMenu()
-        for effect in CloseEffect.allCases {
+        for effect in CloseEffect.menuOrder {
             let item = NSMenuItem(title: effect.displayName, action: #selector(selectCloseEffect(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = effect
@@ -38,7 +38,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(closeItem)
 
         let openMenu = NSMenu()
-        for effect in OpenEffect.allCases {
+        for effect in OpenEffect.menuOrder {
             let item = NSMenuItem(title: effect.displayName, action: #selector(selectOpenEffect(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = effect
@@ -50,7 +50,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(openItem)
 
         let adjustMenu = NSMenu()
-        for effect in AdjustEffect.allCases {
+        for effect in AdjustEffect.menuOrder {
             let item = NSMenuItem(title: effect.displayName, action: #selector(selectAdjustEffect(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = effect
@@ -62,7 +62,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(adjustItem)
 
         let focusMenu = NSMenu()
-        for effect in FocusEffect.allCases {
+        for effect in FocusEffect.menuOrder {
             let item = NSMenuItem(title: effect.displayName, action: #selector(selectFocusEffect(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = effect
@@ -72,11 +72,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let focusItem = NSMenuItem(title: "Focus Effect", action: nil, keyEquivalent: "")
         focusItem.submenu = focusMenu
         menu.addItem(focusItem)
-
-        // Compiz's Shiver action, for this app's own windows.
-        let shiverItem = NSMenuItem(title: "Shiver Window", action: #selector(shiverWindow), keyEquivalent: "")
-        shiverItem.target = self
-        menu.addItem(shiverItem)
 
         menu.addItem(.separator())
 
@@ -112,11 +107,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func selectFocusEffect(_ sender: NSMenuItem) {
         guard let effect = sender.representedObject as? FocusEffect else { return }
         Settings.shared.focusEffect = effect
-    }
-
-    @objc private func shiverWindow() {
-        let window = NSApp.windows.compactMap { $0 as? WobblyWindow }.first { $0.isVisible }
-        window?.shiver()
     }
 
     @objc private func openPreferences() {

@@ -6,7 +6,6 @@ import simd
 /// - Wobbly: a Compiz-style spring mesh (WobblyMesh) for zoom/minimize,
 ///   while dragging (snapping to edges with the snap key), after a resize,
 ///   and Compiz's Shiver on open, on focus or from the menu bar.
-/// - Glide: a smooth eased resize for zoom/minimize; drags are normal.
 /// - System Default: AppKit's own behaviour.
 ///
 /// All of it uses the same permission-free self-capture as the open/close
@@ -21,6 +20,8 @@ final class WobblyWindow: NSWindow {
     private struct Drag {
         let startMouse: NSPoint
         let startOrigin: NSPoint
+        /// 2 for the second press of a double-click.
+        let clickCount: Int
         var hasMoved = false
         /// The window's image, captured from mouse-down so it's usually
         /// ready by the time the press turns into a drag.
@@ -171,19 +172,11 @@ final class WobblyWindow: NSWindow {
                     placeholder?.orderOut(nil)
                     self.finishAdjust(to: targetFrame, from: startFrame, isMinimize: isMinimize)
                 }
-            case .glide, .systemDefault:
-                OverlayWindow.playTransform(
-                    image: image,
-                    startFrame: startFrame,
-                    endFrame: targetFrame,
-                    fragmentFunctionName: "glideFragment",
-                    duration: values.duration,
-                    onReady: onReady,
-                    onComplete: { [weak self] in
-                        self?.finishAdjust(to: targetFrame, from: startFrame, isMinimize: isMinimize)
-                        self?.isGliding = false
-                    }
-                )
+            case .systemDefault:
+                // Never reached: System Default leaves zoom/minimize to AppKit.
+                placeholder?.orderOut(nil)
+                self.isGliding = false
+                self.finishAdjust(to: targetFrame, from: startFrame, isMinimize: isMinimize)
             }
         }
     }
@@ -246,7 +239,7 @@ final class WobblyWindow: NSWindow {
         switch event.type {
         case .leftMouseDown where startsWobblyDrag(event):
             makeKeyAndOrderFront(nil)
-            drag = Drag(startMouse: NSEvent.mouseLocation, startOrigin: frame.origin)
+            drag = Drag(startMouse: NSEvent.mouseLocation, startOrigin: frame.origin, clickCount: event.clickCount)
             if mesh == nil {
                 drag?.capture = Task { @MainActor [weak self] in
                     guard let self else { return nil }
@@ -259,6 +252,10 @@ final class WobblyWindow: NSWindow {
             if drag?.hasMoved == true {
                 mesh?.release()
                 focusEffectPending = false
+            } else if (drag?.clickCount ?? 1) >= 2 {
+                // A real double-click on the title bar, which AppKit would
+                // have handled had we let the press through.
+                performTitleBarDoubleClick()
             }
             drag?.capture?.cancel()
             drag = nil
@@ -275,7 +272,11 @@ final class WobblyWindow: NSWindow {
     }
 
     private func startsWobblyDrag(_ event: NSEvent) -> Bool {
-        guard effect == .wobbly, event.clickCount == 1, !isGliding, isMovable,
+        // The second press of a double-click is taken too: pressing again
+        // soon after a click (to focus the window, say) and dragging must
+        // still wobble. Released without moving, it's a real double-click
+        // and gets the system's double-click action on release.
+        guard effect == .wobbly, event.clickCount >= 1, !isGliding, isMovable,
               styleMask.contains(.titled), mesh?.isTransforming != true else { return false }
         let point = event.locationInWindow
         // Edges and corners stay AppKit's so resizing always works: a 6pt
@@ -295,6 +296,19 @@ final class WobblyWindow: NSWindow {
         // title bar must drag from it like from anywhere else.
         if let hit = contentView?.superview?.hitTest(point), isInteractive(hit) { return false }
         return true
+    }
+
+    /// What double-clicking a title bar does, per System Settings ›
+    /// Desktop & Dock ("Double-click a window's title bar to").
+    private func performTitleBarDoubleClick() {
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "None":
+            break
+        case "Minimize":
+            performMiniaturize(nil)
+        default: // "Maximize", "Fill", or unset (the system default, zoom)
+            performZoom(nil)
+        }
     }
 
     private func isInteractive(_ view: NSView) -> Bool {
@@ -339,6 +353,16 @@ final class WobblyWindow: NSWindow {
             mesh.grab(at: NSEvent.mouseLocation, windowOrigin: frame.origin, maximized: savedFrame != nil)
             updateSnapping()
             return
+        }
+        // No snapshot was taken at mouse-down if the last wobble was still
+        // on screen then (the real window was hidden, and a hidden window
+        // captures blank). If that wobble has since settled — a press made
+        // just before it did — take the snapshot now: the window is back.
+        if drag?.capture == nil, alphaValue == 1 {
+            drag?.capture = Task { @MainActor [weak self] in
+                guard let self else { return nil }
+                return await captureOwnWindow(self)
+            }
         }
         guard let capture = drag?.capture else { return }
         drag?.capture = nil
@@ -462,8 +486,8 @@ final class WobblyWindow: NSWindow {
         runFocusEffects()
     }
 
-    /// Wobbly's Focus Effect (Shiver), then the focus animation (Wave or
-    /// Dodge) of Compiz's core animation plugin.
+    /// Wobbly's Focus Effect (Shiver), then the focus animation (Wave) of
+    /// Compiz's core animation plugin.
     private func runFocusEffects() {
         guard mesh == nil, !isGliding, drag == nil else { return }
         if effect == .wobbly, Int(wobblyValues["focusEffect"]) == 1 {
@@ -477,8 +501,6 @@ final class WobblyWindow: NSWindow {
             break
         case .wave:
             playFocusWave(values)
-        case .dodge:
-            dodgeOtherWindows(values)
         }
     }
 
@@ -494,32 +516,6 @@ final class WobblyWindow: NSWindow {
                                    duration: values.duration, tuning: MeshEffect.Tuning(), reversed: true,
                                    onReady: { [weak self] in self?.alphaValue = 0 },
                                    onComplete: { [weak self] in self?.alphaValue = 1 })
-        }
-    }
-
-    /// Compiz's Dodge: other windows overlapping this one step out of its
-    /// way and back. Only this app's own windows can be moved without the
-    /// Accessibility permission.
-    private func dodgeOtherWindows(_ values: EffectValues) {
-        let gap = CGFloat(values["gapRatio"]) * 40
-        let half = values.duration / 2
-        for other in NSApp.windows.compactMap({ $0 as? WobblyWindow })
-        where other !== self && other.isVisible && other.frame.intersects(frame) {
-            let o = other.frame, f = frame
-            // The shortest way out of this window's rect, plus the gap.
-            let moves = [CGVector(dx: f.minX - o.maxX - gap, dy: 0), CGVector(dx: f.maxX - o.minX + gap, dy: 0),
-                         CGVector(dx: 0, dy: f.minY - o.maxY - gap), CGVector(dx: 0, dy: f.maxY - o.minY + gap)]
-            guard let move = moves.min(by: { hypot($0.dx, $0.dy) < hypot($1.dx, $1.dy) }) else { continue }
-            let home = o
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = half
-                other.animator().setFrame(o.offsetBy(dx: move.dx, dy: move.dy), display: true)
-            }, completionHandler: {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = half
-                    other.animator().setFrame(home, display: true)
-                }
-            })
         }
     }
 

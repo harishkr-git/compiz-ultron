@@ -7,7 +7,9 @@ enum MetalContext {
     static let library: MTLLibrary? = {
         guard let device else { return nil }
         do {
-            return try device.makeLibrary(source: ShaderSource.metalSource, options: nil)
+            // The Burn-My-Windows ports use ShaderSource's VertexOut and Uniforms.
+            return try device.makeLibrary(source: ShaderSource.metalSource + "\n" + BMWShaderSource.metalSource,
+                                          options: nil)
         } catch {
             NSLog("Compiz Rejuvenated: failed to compile shaders: \(error)")
             return nil

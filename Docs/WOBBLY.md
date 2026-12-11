@@ -1,7 +1,6 @@
 # How the Wobbly adjust effect was built
 
-Wobbly is one of the three **Adjust effect** choices (Wobbly, Glide, System
-Default). It makes maximize, restore and minimize jelly-like, and makes a
+Wobbly is one of the two **Adjust effect** choices (Wobbly, System Default). It makes maximize, restore and minimize jelly-like, and makes a
 window wobble while you drag it by its title bar. It is modeled on Compiz's
 "Wobbly Windows" plugin.
 
@@ -174,18 +173,32 @@ seamless:
 AppKit normally moves the window itself during a title-bar drag, and the
 app never sees the moves. `WobblyWindow.sendEvent` takes the drag over:
 
-- **Mouse-down** is claimed only if all of these hold: Wobbly is selected,
-  it's a single click, the point is in the title bar (above
-  `contentLayoutRect`), it's more than 6pt from the left and right edges
-  and the top edge, and outside the rounded top corners
-  (a corner-radius square), so resizing from any edge or corner always
-  works; a press there is a normal move or resize, and it isn't on
-  an interactive title-bar control such as the traffic lights (checked with
-  a hit test on the frame view). The title itself is an NSTextField, but a
-  static label, so it doesn't count: a drag from the title text wobbles. Everything else goes to AppKit, so
-  double-click-to-zoom and resizing still work.
+- **Mouse-down** is claimed only if all of these hold:
+  - Wobbly is selected.
+  - The point is in the title bar (above `contentLayoutRect`).
+  - It's more than 6 pt from the left, right and top edges, and outside
+    the rounded top corners (a corner-radius square). Resizing from any
+    edge or corner therefore always works; a press there is a normal move
+    or resize.
+  - It isn't on an interactive title-bar control such as the traffic
+    lights (checked with a hit test on the frame view). The title itself is
+    an NSTextField, but a static label, so it doesn't count: a drag from
+    the title text wobbles.
+
+  Everything else goes to AppKit, so resizing still works.
+- **Double-clicks.** The second press of a double-click is claimed as well.
+  Pressing again soon after a click (to focus the window, say) and dragging
+  used to be handed to AppKit as a double-click, which neither wobbled nor
+  moved the window. If that press is released without moving, it's a real
+  double-click: the app runs the system's title-bar double-click action
+  (`AppleActionOnDoubleClick`: zoom by default, or minimize, or nothing).
 - **The overlay only starts once the mouse has moved 3pt.** A plain click
   on the title bar doesn't flash an overlay.
+- **Grabbing a window that's still wobbling** reuses that wobble's mesh;
+  no new snapshot is taken at mouse-down, because the real window is hidden
+  then and would capture blank. If the wobble settles in the moment between
+  the press and the drag starting, the snapshot is taken as the drag starts
+  instead. Before this, such a drag moved the window without wobbling.
 - **On each drag event** the real (hidden) window is moved by hand
   (`setFrameOrigin`, run through `constrainFrameRect`), and the mesh's
   pinned mass moves by the same amount.
@@ -334,16 +347,14 @@ Where this departs from Compiz:
 ### Focus effects (core animation plugin)
 
 The Focus tab (and the menu bar's Focus Effect) offers Compiz's focus
-animations: None (default), Wave and Dodge, 0.3 s by default.
+animations: None (default) and Wave, 0.3 s by default.
 
 - **Wave:** the Wave effect's wave runs down the window once, with no fade.
   It uses the same Wave width and Amplitude options.
-- **Dodge:** other windows overlapping the newly active one step out of its
-  way, by the shortest route plus Gap ratio × 40 pt, and back.
-  - Compiz's `dodge_gap_ratio` (default 0.5) is kept, but the exact gap it
-    makes is our reading of it.
-  - It can only move this app's own windows, so it's invisible until there
-    are two of them, or until the Accessibility path is in place.
+- **Dodge isn't offered.** Compiz's Dodge makes other overlapping windows
+  step aside and back. It was built, but it can only move this app's own
+  windows, and there's only one, so it never visibly did anything. It was
+  removed.
 
 A click that focuses a window runs its focus effects on release, and not at
 all if the click becomes a drag, so a focus effect never fights a drag.

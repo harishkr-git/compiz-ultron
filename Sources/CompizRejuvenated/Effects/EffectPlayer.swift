@@ -24,6 +24,9 @@ enum EffectPlayer {
         case let .compiz(compiz):
             compiz.play(image: image, frame: frame, values: values, opening: false, backdrop: nil,
                         onReady: onReady, onComplete: onComplete)
+        case let .bmw(bmw):
+            bmw.play(image: image, frame: frame, values: values, opening: false, backdrop: nil,
+                     onReady: onReady, onComplete: onComplete)
         }
     }
 
@@ -49,6 +52,9 @@ enum EffectPlayer {
         case let .compiz(compiz):
             compiz.play(image: image, frame: frame, values: values, opening: true, backdrop: backdrop,
                         onReady: nil, onComplete: onComplete)
+        case let .bmw(bmw):
+            bmw.play(image: image, frame: frame, values: values, opening: true, backdrop: backdrop,
+                     onReady: nil, onComplete: onComplete)
         }
     }
 

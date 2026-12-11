@@ -257,58 +257,6 @@ enum ShaderSource {
         return float4(min(rgb, 1.0) * alpha, alpha);
     }
 
-    /// Adjustments: params0 = (shards across, spread, -, -).
-    fragment float4 brokenGlassFragment(VertexOut in [[stage_in]],
-                                         texture2d<float> tex [[texture(0)]],
-                                         sampler samp [[sampler(0)]],
-                                         constant Uniforms &u [[buffer(0)]]) {
-        float2 wUV = windowUV(in.uv, u);
-        float cells = max(floor(u.params0.x), 1.0);
-
-        // Which shard currently covers this output pixel: start from this
-        // pixel's own grid cell, estimate that shard's flight offset, then
-        // reverse it to find where its content originally came from. This
-        // (not a static per-cell lookup) is what lets a shard's pixels
-        // actually travel across the canvas — including out past the
-        // window's own edges into the padding — instead of just shrinking
-        // in place.
-        float2 cellID = floor(wUV * cells);
-        float2 rand = float2(hash(cellID + u.seed), hash(cellID + u.seed + 91.7));
-        float2 dir = normalize(rand - 0.5 + 0.0001);
-        float delay = hash(cellID * 1.37 + u.seed) * 0.35;
-        float localT = clamp((u.progress - delay) / max(0.0001, 1.0 - delay), 0.0, 1.0);
-        float2 offset = dir * localT * localT * u.params0.y;
-        float rot = (rand.x - 0.5) * localT * 3.0;
-
-        float2 originalWUV = wUV - offset;
-        float2 origCellID = floor(originalWUV * cells);
-        bool sameCell = all(abs(origCellID - cellID) < 0.5);
-
-        float2 origLocal = fract(originalWUV * cells);
-        float2 centered = origLocal - 0.5;
-        float c = cos(-rot);
-        float s = sin(-rot);
-        float2 unrotated = float2(centered.x * c - centered.y * s, centered.x * s + centered.y * c);
-        float2 sampleLocal = unrotated + 0.5;
-        bool inCellBounds = all(sampleLocal >= 0.0) && all(sampleLocal <= 1.0);
-
-        float2 sampleUV = (origCellID + sampleLocal) / cells;
-        bool sampleInsideWindow = insideWindow(sampleUV);
-
-        if (!sameCell || !inCellBounds || !sampleInsideWindow) {
-            return float4(0.0);
-        }
-
-        float4 src = tex.sample(samp, sampleUV);
-        float edgeDist = min(min(origLocal.x, 1.0 - origLocal.x), min(origLocal.y, 1.0 - origLocal.y));
-        float crack = smoothstep(0.0, 0.03, edgeDist);
-        float fade = 1.0 - localT;
-
-        float3 rgb = src.rgb * mix(0.3, 1.0, crack);
-        float alpha = src.a * fade;
-        return float4(rgb * alpha, alpha);
-    }
-
     /// Adjustments: params0 = (blocks across at the end, -, -, -).
     fragment float4 pixelateDissolveFragment(VertexOut in [[stage_in]],
                                               texture2d<float> tex [[texture(0)]],
@@ -333,38 +281,6 @@ enum ShaderSource {
     }
 
     // MARK: - Open effects
-
-    /// Adjustments: tint = glow colour.
-    fragment float4 energizeFragment(VertexOut in [[stage_in]],
-                                      texture2d<float> tex [[texture(0)]],
-                                      sampler samp [[sampler(0)]],
-                                      constant Uniforms &u [[buffer(0)]]) {
-        float2 wUV = windowUV(in.uv, u);
-        bool inside = insideWindow(wUV);
-        float4 src = inside ? tex.sample(samp, wUV) : float4(0.0);
-
-        float2 p = wUV * 10.0 + u.seed * 7.0;
-        float n = valueNoise(p) * 0.6 + valueNoise(p * 2.7 + 3.0) * 0.4;
-
-        // Reveal front travels bottom -> top; same safety margins as the
-        // burn front, so progress 0 is fully hidden and progress 1 is fully
-        // revealed everywhere, regardless of noise.
-        float front = u.progress * 1.45 - 0.3;
-        float dist = wUV.y - front + (n - 0.5) * 0.3;
-
-        float edgeWidth = 0.1;
-        float revealed = 1.0 - smoothstep(-edgeWidth, edgeWidth, dist);
-        float glow = 1.0 - smoothstep(0.0, edgeWidth, abs(dist));
-
-        float3 baseColor = inside ? src.rgb : float3(0.0);
-        float3 outRGB = baseColor + u.tint.rgb * glow;
-
-        float textureAlpha = inside ? src.a * revealed : 0.0;
-        float glowAlpha = glow * 0.9; // allowed to bleed past the window edges too
-        float alpha = max(textureAlpha, glowAlpha);
-
-        return float4(outRGB * alpha, alpha);
-    }
 
     /// Adjustments: params0 = (blocks across at the start, -, -, -).
     fragment float4 dissolveInFragment(VertexOut in [[stage_in]],
@@ -661,23 +577,6 @@ enum ShaderSource {
         float3 rgb = mix(src.rgb, float3(1.0), calm * 0.25);
         float alpha = src.a * smoothstep(0.0, 0.85, u.progress);
         return float4(rgb * alpha, alpha);
-    }
-
-    // MARK: - Glide transform (maximize/minimize)
-
-    /// The "Glide" adjust effect: the window's rect is eased from start to
-    /// end by the Swift side with no overshoot, and the content simply
-    /// scales along with it — no ripple.
-    fragment float4 glideFragment(VertexOut in [[stage_in]],
-                                   texture2d<float> tex [[texture(0)]],
-                                   sampler samp [[sampler(0)]],
-                                   constant Uniforms &u [[buffer(0)]]) {
-        float2 wUV = windowUV(in.uv, u);
-        if (!insideWindow(wUV)) {
-            return float4(0.0);
-        }
-        float4 src = tex.sample(samp, wUV);
-        return float4(src.rgb * src.a, src.a);
     }
 
     // MARK: - Wobbly drag (spring mesh, see WobblyDrag.swift)

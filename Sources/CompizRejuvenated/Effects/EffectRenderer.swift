@@ -92,7 +92,13 @@ final class EffectRenderer: NSObject, MTKViewDelegate {
         self.pipelineState = pipelineState
         self.samplerState = samplerState
         self.texture = texture
-        extraTexture = fragmentFunctionName == "matrixFragment" ? MatrixFont.texture(device: device) : nil
+        if fragmentFunctionName == "matrixFragment" {
+            extraTexture = MatrixFont.texture(device: device)
+        } else if let name = tuning.auxTextureName {
+            extraTexture = BMWTextures.texture(named: name, device: device)
+        } else {
+            extraTexture = nil
+        }
         self.duration = max(0.05, duration)
         self.seed = Float.random(in: 0...1000)
         self.windowRect = windowRect
@@ -139,6 +145,11 @@ final class EffectRenderer: NSObject, MTKViewDelegate {
         if let extraTexture { encoder.setFragmentTexture(extraTexture, index: 1) }
         encoder.setFragmentSamplerState(samplerState, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<EffectUniforms>.stride, index: 0)
+        if !tuning.extraUniforms.isEmpty {
+            tuning.extraUniforms.withUnsafeBytes { bytes in
+                encoder.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+            }
+        }
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         encoder.endEncoding()
 

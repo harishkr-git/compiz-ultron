@@ -1,12 +1,21 @@
 # Compiz Rejuvenated
 
 A macOS menu-bar app that gives *any* window — Finder, Safari, TextEdit,
-whatever — an animated close/open effect in the style of Burn-My-Windows
-and Compiz (29 effects ported straight from Compiz's animation plugins, with all their options; see Docs/COMPIZ_EFFECTS.md): burn, incinerate, matrix, broken glass, pixelate dissolve, magic lamp,
-airplane, beam up and curved fold on close; energize, dissolve in, zoom,
-glide, sidekick and dream on open. For its own windows it also offers a choice of adjust effect for
-maximize/minimize (Compiz-style wobbly, glide, or the system default), and
-wobbly windows while dragging.
+whatever — an animated close/open effect, with effects ported straight from
+Burn-My-Windows and Compiz:
+
+- 18 Burn-My-Windows effects with all their settings (Apparition, Aura Glow,
+  Broken Glass, Doom, Energize A and B, Hexagon, Incinerate, Matrix, Morph,
+  Paint Brush, Pixel Wheel, Pixel Wipe, Snap of Disintegration, Team Rocket,
+  TV Effect, Venetian Blinds, Wisps); see Docs/BURN_MY_WINDOWS.md.
+- 29 Compiz effects with all their options; see Docs/COMPIZ_EFFECTS.md.
+- Hand-made effects in the same style: Burn, Pixelate Dissolve, Magic Lamp,
+  Airplane, Beam Up, Curved Fold, Zoom, Glide, Sidekick and Dream.
+
+Every effect list is sorted A to Z, and an effect that works both ways has
+the same name in the Close and Open lists. For its own windows the app also
+offers an adjust effect for maximize/minimize (Compiz-style wobbly or
+the system default), wobbly windows while dragging, and focus effects.
 
 ## Why it works this way
 
@@ -102,6 +111,8 @@ Sources/CompizRejuvenated/
   Effects/MeshAnimations.swift    geometric (Compiz-style) open/close effects as 3D point functions
   Effects/MeshEffectOverlay.swift draws a mesh effect with perspective, shading and depth
   Effects/ParticleBurnOverlay.swift  Compiz particle effects: Burn (animationaddon), Bonanza (animationplus)
+  Effects/BMWEffect.swift         catalogue of the Burn-My-Windows ports and their exact settings
+  Effects/BMWShaderSource.swift   Burn-My-Windows shaders translated to Metal (generated, GPL-3.0)
   Effects/MatrixFont.swift        letter atlas for Matrix (drawn at runtime, same layout as Burn-My-Windows')
   Effects/CompizEffect.swift      catalogue of the Compiz ports and their exact Compiz options
   Effects/CompizMeshEffects.swift Compiz grid-model effects (core, animationsim, animationjc)
@@ -115,6 +126,7 @@ Scripts/shot.sh                   self-screenshot helper, see Docs/EFFECT_DEVELO
 Docs/EFFECT_DEVELOPMENT.md        shader + testing lessons for building new effects
 Docs/INCINERATE.md                how the Incinerate close effect was matched to its reference
 Docs/COMPIZ_EFFECTS.md            the Compiz ports: sources, renderers, and where they differ
+Docs/BURN_MY_WINDOWS.md           the Burn-My-Windows ports: translation, hand fixes, where they differ
 Docs/RETROSPECTIVE.md             what we'd do differently if we rebuilt the project from scratch
 Docs/WOBBLY.md                    how the wobbly adjust effect's physics was built
 ```

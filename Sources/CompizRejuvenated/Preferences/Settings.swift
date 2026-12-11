@@ -52,7 +52,9 @@ final class Settings: ObservableObject {
         Self.migrateFromCombust(into: UserDefaults.standard)
         self.isEnabled = defaults.object(forKey: Key.isEnabled) as? Bool ?? true
         self.closeEffect = CloseEffect(rawValue: defaults.string(forKey: Key.closeEffect) ?? "") ?? .burn
-        self.openEffect = OpenEffect(rawValue: defaults.string(forKey: Key.openEffect) ?? "") ?? .energize
+        // The hand-made "energize" open effect became Burn-My-Windows' Energize A.
+        let storedOpen = defaults.string(forKey: Key.openEffect).map { $0 == "energize" ? "energizeA" : $0 }
+        self.openEffect = OpenEffect(rawValue: storedOpen ?? "") ?? .energizeA
         self.adjustEffect = AdjustEffect(rawValue: defaults.string(forKey: Key.adjustEffect) ?? "") ?? .wobbly
         self.focusEffect = FocusEffect(rawValue: defaults.string(forKey: Key.focusEffect) ?? "") ?? .none
         self.effectParameters = defaults.dictionary(forKey: Key.effectParameters) as? [String: [String: [Double]]] ?? [:]

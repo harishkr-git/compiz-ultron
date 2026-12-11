@@ -21,8 +21,8 @@ struct EffectParameter {
     /// choice.
     let defaultValue: [Double]
 
-    static func duration(_ seconds: Double) -> EffectParameter {
-        EffectParameter(key: "duration", title: "Duration", kind: .slider(0.2...3, format: "%.2fs"),
+    static func duration(_ seconds: Double, range: ClosedRange<Double> = 0.2...3) -> EffectParameter {
+        EffectParameter(key: "duration", title: "Duration", kind: .slider(range, format: "%.2fs"),
                          defaultValue: [seconds])
     }
 
@@ -93,6 +93,12 @@ struct ShaderTuning {
     /// Where the effect starts (window UV), re-read every frame — for
     /// effects that follow the pointer. `nil` keeps the ignition point.
     var startPosition: (() -> SIMD2<Float>)?
+    /// Extra values for shaders with more settings than the slots above
+    /// (fragment buffer 1; the Burn-My-Windows ports).
+    var extraUniforms: [SIMD4<Float>] = []
+    /// A second image the shader reads (fragment texture 1), from the app's
+    /// Resources/BMW.
+    var auxTextureName: String?
 }
 
 // MARK: - Incinerate (Burn-My-Windows)
@@ -150,6 +156,7 @@ extension CloseEffect: TunableEffect {
 
     var parameters: [EffectParameter] {
         if let compiz { return compiz.parameters }
+        if let bmw { return bmw.parameters }
         switch self {
         case .burn:
             return [.duration(1.0),
@@ -159,10 +166,6 @@ extension CloseEffect: TunableEffect {
                     .slider("smoke", "Smoke", 0...1, 0.5)]
         case .incinerate:
             return incinerateParameters
-        case .brokenGlass:
-            return [.duration(0.6),
-                    .slider("shards", "Shards across", 4...16, 9, format: "%.0f"),
-                    .slider("spread", "Spread", 0.5...3, 1.5)]
         case .pixelateDissolve:
             return [.duration(0.6),
                     .slider("blocks", "Final blocks", 3...30, 6, format: "%.0f")]
@@ -200,8 +203,6 @@ extension CloseEffect: TunableEffect {
             t.tint = SIMD4(v.color("color"), 1)
         case .incinerate:
             t = incinerateTuning(v, opening: false)
-        case .brokenGlass:
-            t.params0 = SIMD4(v["shards"], v["spread"], 0, 0)
         case .pixelateDissolve:
             t.params0 = SIMD4(v["blocks"], 0, 0, 0)
         case .beamUp:
@@ -223,9 +224,8 @@ extension OpenEffect: TunableEffect {
 
     var parameters: [EffectParameter] {
         if let compiz { return compiz.parameters }
+        if let bmw { return bmw.parameters }
         switch self {
-        case .energize:
-            return [.duration(0.6), .color("color", "Glow colour", 0.4, 0.85, 1.0)]
         case .dissolveIn:
             return [.duration(0.6), .slider("blocks", "Starting blocks", 4...40, 10, format: "%.0f")]
         case .zoom:
@@ -254,7 +254,6 @@ extension OpenEffect: TunableEffect {
     func shaderTuning(_ v: EffectValues) -> ShaderTuning {
         var t = ShaderTuning()
         switch self {
-        case .energize: t.tint = SIMD4(v.color("color"), 1)
         case .dissolveIn: t.params0 = SIMD4(v["blocks"], 0, 0, 0)
         case .dream: t.params0 = SIMD4(v["waves"], 0, 0, 0)
         case .matrix: t = matrixTuning(v, opening: true)
@@ -285,8 +284,6 @@ extension AdjustEffect: TunableEffect {
                     .choice("snapKey", "Snap key", ["Shift", "Control", "Option", "Command"]),
                     .toggle("maximizeEffect", "Maximize effect", true),
                     .toggle("snapInverted", "Snap inverted")]
-        case .glide:
-            return [.duration(0.6)]
         case .systemDefault:
             return []
         }
@@ -298,8 +295,10 @@ extension AdjustEffect: TunableEffect {
 extension FocusEffect: TunableEffect {
     var settingsKey: String { "focus." + rawValue }
 
-    /// Compiz's options: Wave shares the Wave effect's width and amplitude;
-    /// Dodge has its gap ratio. Compiz's focus duration default is 300 ms.
+    /// Compiz's options: Wave shares the Wave effect's width and amplitude.
+    /// Compiz's focus duration default is 300 ms. (Compiz's Dodge isn't
+    /// offered: it moves other windows, and only this app's own windows
+    /// can be moved without the Accessibility permission.)
     var parameters: [EffectParameter] {
         switch self {
         case .none:
@@ -308,8 +307,6 @@ extension FocusEffect: TunableEffect {
             return [.duration(0.3),
                     .slider("width", "Wave width", 0.02...3, 0.7, format: "%.2f"),
                     .slider("ampMult", "Amplitude", -20...20, 1, format: "%.1f")]
-        case .dodge:
-            return [.duration(0.3), .slider("gapRatio", "Gap ratio", 0...1, 0.5, format: "%.2f")]
         }
     }
 }

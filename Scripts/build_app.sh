@@ -23,6 +23,8 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
 cp "$BIN_PATH/CompizRejuvenated" "$MACOS_DIR/CompizRejuvenated"
 cp Resources/Info.plist "$CONTENTS/Info.plist"
+# Burn-My-Windows' images used by its ported effects (shards, dust, brush).
+cp -R Resources/BMW "$RESOURCES_DIR/BMW"
 
 echo "==> Ad-hoc signing"
 codesign --force --deep --sign - "$APP_DIR"

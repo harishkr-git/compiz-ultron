@@ -9,12 +9,24 @@ enum EffectLook {
     case mesh(MeshEffect)
     /// A Compiz port, with its own renderer (see CompizEffect).
     case compiz(CompizEffect)
+    /// A Burn-My-Windows port (see BMWEffect).
+    case bmw(BMWEffect)
 }
 
-enum CloseEffect: String, CaseIterable, Identifiable, Codable {
+/// Effects listed by name, A to Z, as the menus and Preferences show them.
+protocol NamedEffect: CaseIterable {
+    var displayName: String { get }
+}
+
+extension NamedEffect {
+    static var menuOrder: [Self] {
+        allCases.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+    }
+}
+
+enum CloseEffect: String, NamedEffect, Identifiable, Codable {
     case burn
     case incinerate
-    case brokenGlass
     case pixelateDissolve
     case magicLamp
     case airplane
@@ -27,17 +39,22 @@ enum CloseEffect: String, CaseIterable, Identifiable, Codable {
     case horizontalFolds, wave, rollUp, compizMagicLamp, vacuum, fade
     case flyIn, rotateIn, bounce, expand, expandPiecewise, sheet
     case blackHole, flicker, ghost, popcorn, raindrop
+    // Burn-My-Windows ports (see BMWEffect); also in OpenEffect.
+    case apparition, auraGlow, brokenGlass, doom, energizeA, energizeB, hexagon, morph
+    case paintBrush, pixelWheel, pixelWipe, snapOfDisintegration, teamRocket, tvEffect
+    case venetianBlinds, wisps
 
     var id: String { rawValue }
 
     var compiz: CompizEffect? { CompizEffect(rawValue: rawValue) }
+    var bmw: BMWEffect? { BMWEffect(rawValue: rawValue) }
 
     var displayName: String {
         if let compiz { return compiz.displayName }
+        if let bmw { return bmw.displayName }
         switch self {
         case .burn: return "Burn"
         case .incinerate: return "Incinerate"
-        case .brokenGlass: return "Broken Glass"
         case .pixelateDissolve: return "Pixelate Dissolve"
         case .magicLamp: return "Magic Lamp"
         case .airplane: return "Airplane"
@@ -53,23 +70,22 @@ enum CloseEffect: String, CaseIterable, Identifiable, Codable {
     /// otherwise they read as a separate, bigger window opening up.
     var look: EffectLook {
         if let compiz { return .compiz(compiz) }
+        if let bmw { return .bmw(bmw) }
         switch self {
         case .burn: return .shader("burnFragment", padding: .none)
         case .incinerate: return .shader("incinerateFragment", padding: .none)
-        case .brokenGlass: return .shader("brokenGlassFragment", padding: .flying)
         case .pixelateDissolve: return .shader("pixelateDissolveFragment", padding: .none)
         case .beamUp: return .shader("beamUpFragment", padding: .rising)
         case .magicLamp: return .mesh(.magicLamp)
         case .airplane: return .mesh(.airplane)
         case .curvedFold: return .mesh(.curvedFold)
         case .matrix: return .shader("matrixFragment", padding: .none) // padding set from Overshoot
-        default: return .shader("pixelateDissolveFragment", padding: .none) // unreachable: Compiz ports return above
+        default: return .shader("pixelateDissolveFragment", padding: .none) // unreachable: ports return above
         }
     }
 }
 
-enum OpenEffect: String, CaseIterable, Identifiable, Codable {
-    case energize
+enum OpenEffect: String, NamedEffect, Identifiable, Codable {
     case dissolveIn
     case zoom
     case glide
@@ -83,16 +99,22 @@ enum OpenEffect: String, CaseIterable, Identifiable, Codable {
     case horizontalFolds, wave, rollUp, compizMagicLamp, vacuum, fade
     case flyIn, rotateIn, bounce, expand, expandPiecewise, sheet
     case blackHole, flicker, ghost, popcorn, raindrop
+    // Burn-My-Windows ports (see BMWEffect); also in CloseEffect.
+    case apparition, auraGlow, brokenGlass, doom, energizeA, energizeB, hexagon, morph
+    case paintBrush, pixelWheel, pixelWipe, snapOfDisintegration, teamRocket, tvEffect
+    case venetianBlinds, wisps
 
     var id: String { rawValue }
 
     var compiz: CompizEffect? { CompizEffect(rawValue: rawValue) }
+    var bmw: BMWEffect? { BMWEffect(rawValue: rawValue) }
 
     var displayName: String {
         if let compiz { return compiz.displayName }
+        if let bmw { return bmw.displayName }
         switch self {
-        case .energize: return "Energize"
-        case .dissolveIn: return "Dissolve In"
+        // The same blocky dissolve as the close effect, so the same name.
+        case .dissolveIn: return "Pixelate Dissolve"
         case .zoom: return "Zoom"
         case .glide: return "Glide"
         case .sidekick: return "Sidekick"
@@ -105,8 +127,8 @@ enum OpenEffect: String, CaseIterable, Identifiable, Codable {
 
     var look: EffectLook {
         if let compiz { return .compiz(compiz) }
+        if let bmw { return .bmw(bmw) }
         switch self {
-        case .energize: return .shader("energizeFragment", padding: .none)
         case .dissolveIn: return .shader("dissolveInFragment", padding: .none)
         case .dream: return .shader("dreamFragment", padding: .none)
         case .matrix: return .shader("matrixFragment", padding: .none) // padding set from Overshoot
@@ -114,16 +136,15 @@ enum OpenEffect: String, CaseIterable, Identifiable, Codable {
         case .zoom: return .mesh(.zoom)
         case .glide: return .mesh(.glide)
         case .sidekick: return .mesh(.sidekick)
-        default: return .shader("dissolveInFragment", padding: .none) // unreachable: Compiz ports return above
+        default: return .shader("dissolveInFragment", padding: .none) // unreachable: ports return above
         }
     }
 }
 
 /// How window adjustments look — maximize/restore and minimize — and, for
 /// Wobbly, also dragging a window by its title bar.
-enum AdjustEffect: String, CaseIterable, Identifiable, Codable {
+enum AdjustEffect: String, NamedEffect, Identifiable, Codable {
     case wobbly
-    case glide
     case systemDefault
 
     var id: String { rawValue }
@@ -131,7 +152,6 @@ enum AdjustEffect: String, CaseIterable, Identifiable, Codable {
     var displayName: String {
         switch self {
         case .wobbly: return "Wobbly"
-        case .glide: return "Glide"
         case .systemDefault: return "System Default"
         }
     }
@@ -139,10 +159,9 @@ enum AdjustEffect: String, CaseIterable, Identifiable, Codable {
 
 /// What happens when a window becomes the active one — the focus effects of
 /// Compiz's core animation plugin (its default is None).
-enum FocusEffect: String, CaseIterable, Identifiable, Codable {
+enum FocusEffect: String, NamedEffect, Identifiable, Codable {
     case none
     case wave
-    case dodge
 
     var id: String { rawValue }
 
@@ -150,7 +169,6 @@ enum FocusEffect: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .none: return "None"
         case .wave: return "Wave"
-        case .dodge: return "Dodge"
         }
     }
 }

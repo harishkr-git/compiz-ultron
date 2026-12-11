@@ -21,7 +21,7 @@ final class OverlayWindow {
     private var onComplete: (() -> Void)?
 
     /// Keeps every in-flight overlay alive (nothing else would hold a
-    /// reference once `play`/`playTransform` returns).
+    /// reference once `play` returns).
     private static var active: Set<OverlayWindow> = []
 
     /// How much bigger the overlay's canvas is than the real window, as a
@@ -92,29 +92,6 @@ final class OverlayWindow {
         Float(frame.width / max(frame.height, 1))
     }
 
-    /// Animates the window's rect from `startFrame` to `endFrame` with an
-    /// ease-in-out curve, the captured texture scaling along with it — the
-    /// "Glide" maximize/minimize. (The "Wobbly" one is a spring mesh; see
-    /// WobblyMesh.)
-    static func playTransform(image: CGImage, startFrame: CGRect, endFrame: CGRect, fragmentFunctionName: String,
-                               duration: TimeInterval, onReady: (() -> Void)? = nil, onComplete: (() -> Void)? = nil) {
-        let union = startFrame.union(endFrame)
-        let marginX = max(union.width, 40) * 0.3
-        let marginY = max(union.height, 40) * 0.3
-        let canvasFrame = union.insetBy(dx: -marginX, dy: -marginY)
-
-        let startRect = uvRect(for: startFrame, in: canvasFrame)
-        let endRect = uvRect(for: endFrame, in: canvasFrame)
-        let windowRect: (Float) -> (origin: SIMD2<Float>, size: SIMD2<Float>) = { progress in
-            let eased = Easing.easeInOutCubic(progress)
-            return (lerp(startRect.origin, endRect.origin, eased), lerp(startRect.size, endRect.size, eased))
-        }
-
-        start(image: image, canvasFrame: canvasFrame, fragmentFunctionName: fragmentFunctionName, duration: duration,
-              windowRect: windowRect, startPos: SIMD2<Float>(0.5, 0.5), aspect: aspect(of: startFrame),
-              tuning: ShaderTuning(), backdrop: nil, onReady: onReady, onComplete: onComplete)
-    }
-
     private static func start(image: CGImage, canvasFrame: CGRect, fragmentFunctionName: String, duration: TimeInterval,
                                windowRect: @escaping (Float) -> (origin: SIMD2<Float>, size: SIMD2<Float>),
                                startPos: SIMD2<Float>, aspect: Float, tuning: ShaderTuning,
@@ -151,10 +128,6 @@ final class OverlayWindow {
         )
         let size = SIMD2<Float>(Float(rect.width / canvas.width), Float(rect.height / canvas.height))
         return (origin, size)
-    }
-
-    private static func lerp(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ t: Float) -> SIMD2<Float> {
-        a + (b - a) * t
     }
 
     private func setUp(device: MTLDevice, library: MTLLibrary, image: CGImage, canvasFrame: CGRect,

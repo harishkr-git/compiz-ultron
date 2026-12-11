@@ -7,6 +7,8 @@ final class EffectSettingsView: NSStackView {
     private let settings = Settings.shared
     private var effect: TunableEffect?
     private var valueLabels: [Int: NSTextField] = [:]
+    /// An extra control shown beside Reset to Defaults (e.g. Try Shiver).
+    var accessory: NSView?
 
     init() {
         super.init(frame: .zero)
@@ -56,7 +58,7 @@ final class EffectSettingsView: NSStackView {
         let reset = NSButton(title: "Reset to Defaults", target: self, action: #selector(resetToDefaults))
         reset.controlSize = .small
         reset.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        let resetRow = NSStackView(views: [spacer(), reset])
+        let resetRow = NSStackView(views: [spacer(), reset] + (accessory.map { [$0] } ?? []))
         addArrangedSubview(resetRow)
     }
 

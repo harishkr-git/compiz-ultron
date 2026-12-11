@@ -14,6 +14,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let openPopup = NSPopUpButton()
     private let adjustPopup = NSPopUpButton()
     private let focusPopup = NSPopUpButton()
+    /// Compiz's Shiver action, to preview Wobbly's shiver on this window.
+    private let shiverButton = NSButton(title: "Try Shiver", target: nil, action: nil)
     private let focusSettings = EffectSettingsView()
     private let closeSettings = EffectSettingsView()
     private let openSettings = EffectSettingsView()
@@ -68,16 +70,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         // background fill makes that backdrop part of what we actually capture.
         contentView.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
 
-        for effect in CloseEffect.allCases {
+        for effect in CloseEffect.menuOrder {
             closePopup.addItem(withTitle: effect.displayName)
         }
-        for effect in OpenEffect.allCases {
+        for effect in OpenEffect.menuOrder {
             openPopup.addItem(withTitle: effect.displayName)
         }
-        for effect in AdjustEffect.allCases {
+        for effect in AdjustEffect.menuOrder {
             adjustPopup.addItem(withTitle: effect.displayName)
         }
-        for effect in FocusEffect.allCases {
+        for effect in FocusEffect.menuOrder {
             focusPopup.addItem(withTitle: effect.displayName)
         }
         focusPopup.target = self
@@ -118,6 +120,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         let tabs = NSTabView()
         tabs.addTabViewItem(effectTab("Close", picker: closePopup, settings: closeSettings))
         tabs.addTabViewItem(effectTab("Open", picker: openPopup, settings: openSettings))
+        shiverButton.target = self
+        shiverButton.action = #selector(tryShiver)
+        shiverButton.controlSize = .small
+        shiverButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        adjustSettings.accessory = shiverButton
         tabs.addTabViewItem(effectTab("Adjust", picker: adjustPopup, settings: adjustSettings))
         tabs.addTabViewItem(effectTab("Focus", picker: focusPopup, settings: focusSettings))
         tabs.translatesAutoresizingMaskIntoConstraints = false
@@ -190,13 +197,14 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     private func reloadFromSettings() {
         enabledCheckbox.state = settings.isEnabled ? .on : .off
-        closePopup.selectItem(at: CloseEffect.allCases.firstIndex(of: settings.closeEffect) ?? 0)
-        openPopup.selectItem(at: OpenEffect.allCases.firstIndex(of: settings.openEffect) ?? 0)
-        adjustPopup.selectItem(at: AdjustEffect.allCases.firstIndex(of: settings.adjustEffect) ?? 0)
+        closePopup.selectItem(at: CloseEffect.menuOrder.firstIndex(of: settings.closeEffect) ?? 0)
+        openPopup.selectItem(at: OpenEffect.menuOrder.firstIndex(of: settings.openEffect) ?? 0)
+        adjustPopup.selectItem(at: AdjustEffect.menuOrder.firstIndex(of: settings.adjustEffect) ?? 0)
         closeSettings.show(settings.closeEffect)
         openSettings.show(settings.openEffect)
         adjustSettings.show(settings.adjustEffect)
-        focusPopup.selectItem(at: FocusEffect.allCases.firstIndex(of: settings.focusEffect) ?? 0)
+        shiverButton.isHidden = settings.adjustEffect != .wobbly
+        focusPopup.selectItem(at: FocusEffect.menuOrder.firstIndex(of: settings.focusEffect) ?? 0)
         focusSettings.show(settings.focusEffect)
         excludedTextView.string = settings.excludedBundleIDs.sorted().joined(separator: "\n")
         accessibilityStatusLabel.stringValue = PermissionsManager.isAccessibilityTrusted ? "Granted" : "Not granted"
@@ -284,22 +292,27 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func closeEffectChanged() {
-        settings.closeEffect = CloseEffect.allCases[closePopup.indexOfSelectedItem]
+        settings.closeEffect = CloseEffect.menuOrder[closePopup.indexOfSelectedItem]
         closeSettings.show(settings.closeEffect)
     }
 
     @objc private func adjustEffectChanged() {
-        settings.adjustEffect = AdjustEffect.allCases[adjustPopup.indexOfSelectedItem]
+        settings.adjustEffect = AdjustEffect.menuOrder[adjustPopup.indexOfSelectedItem]
         adjustSettings.show(settings.adjustEffect)
+        shiverButton.isHidden = settings.adjustEffect != .wobbly
+    }
+
+    @objc private func tryShiver() {
+        (window as? WobblyWindow)?.shiver()
     }
 
     @objc private func focusEffectChanged() {
-        settings.focusEffect = FocusEffect.allCases[focusPopup.indexOfSelectedItem]
+        settings.focusEffect = FocusEffect.menuOrder[focusPopup.indexOfSelectedItem]
         focusSettings.show(settings.focusEffect)
     }
 
     @objc private func openEffectChanged() {
-        settings.openEffect = OpenEffect.allCases[openPopup.indexOfSelectedItem]
+        settings.openEffect = OpenEffect.menuOrder[openPopup.indexOfSelectedItem]
         openSettings.show(settings.openEffect)
     }
 
