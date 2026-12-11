@@ -9,11 +9,11 @@ rebuilt on Compiz's model, the one place it deliberately differs from
 Compiz, and how it was tested.
 
 Code:
-- `Sources/CompizRejuvenated/Effects/WobblyMesh.swift`: physics and rendering.
-- `Sources/CompizRejuvenated/Effects/WobblyWindow.swift`: hooks zoom, minimize and
+- `Sources/CompizUltron/Effects/WobblyMesh.swift`: physics and rendering.
+- `Sources/CompizUltron/Effects/WobblyWindow.swift`: hooks zoom, minimize and
   title-bar drags, and picks the effect.
 - `meshVertex`, `meshFragment` and `meshShadowFragment` in
-  `Sources/CompizRejuvenated/Effects/ShaderSource.swift`: the shaders.
+  `Sources/CompizUltron/Effects/ShaderSource.swift`: the shaders.
 
 Related: [`EFFECT_DEVELOPMENT.md`](EFFECT_DEVELOPMENT.md) for general lessons,
 and [`INCINERATE.md`](INCINERATE.md) for the same kind of write-up for the
@@ -56,7 +56,7 @@ model:
 | Rendering | A bicubic Bézier patch through the 16 masses, tessellated into a finer grid |
 | At rest when | summed \|velocity\| < 0.5 px/step **and** summed \|force\| < 20 |
 
-Compiz Rejuvenated's version (`WobblyMesh`) keeps that model and its constants. The
+Compiz Ultron's version (`WobblyMesh`) keeps that model and its constants. The
 changes are below.
 
 ### Vector rest lengths make it a window, not a net
@@ -255,13 +255,13 @@ Then confirm in the real app:
 
 ## 8. Limits
 
-- **Compiz Rejuvenated's own windows only.** macOS gives no way to hide another app's
+- **Compiz Ultron's own windows only.** macOS gives no way to hide another app's
   window and draw a stand-in in its place, so dragging or maximizing
   Safari or Terminal can't wobble. Today this means the Preferences window.
 - **One screen.** The overlay covers the screen the window was on when the
   effect started. If you drag onto another display, the wobble is clipped
   at the screen edge until the real window reappears.
-- **No real Dock tile.** Compiz Rejuvenated has no Dock icon, so minimize shrinks
+- **No real Dock tile.** Compiz Ultron has no Dock icon, so minimize shrinks
   toward a small rect at the bottom-centre of the screen and hides the
   window. Reopen it from the menu bar.
 

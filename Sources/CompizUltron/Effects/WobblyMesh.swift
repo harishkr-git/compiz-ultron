@@ -3,7 +3,7 @@ import MetalKit
 import QuartzCore
 import simd
 
-/// Compiz-style wobbly windows for Compiz Rejuvenated's own windows, following the
+/// Compiz-style wobbly windows for Compiz Ultron's own windows, following the
 /// model of Compiz's wobbly plugin: a 4×4 grid of masses joined to their
 /// neighbours by springs, drawn as a bicubic Bézier patch so the window
 /// bends smoothly instead of in facets.

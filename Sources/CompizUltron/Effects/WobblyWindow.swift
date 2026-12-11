@@ -9,9 +9,9 @@ import simd
 /// - System Default: AppKit's own behaviour.
 ///
 /// All of it uses the same permission-free self-capture as the open/close
-/// effects, so it only applies to Compiz Rejuvenated's own windows.
+/// effects, so it only applies to Compiz Ultron's own windows.
 ///
-/// There's no real Dock tile to shrink toward here (Compiz Rejuvenated is a menu-bar
+/// There's no real Dock tile to shrink toward here (Compiz Ultron is a menu-bar
 /// -only, accessory-policy app with no Dock icon of its own), so minimize
 /// approximates the target as a small rect at the bottom-center of the
 /// screen and simply hides the window at the end rather than truly

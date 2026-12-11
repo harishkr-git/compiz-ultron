@@ -5,20 +5,20 @@
             "request": "launch",
             "args": [],
             "cwd": "${workspaceFolder:compiz}",
-            "name": "Debug CompizRejuvenated",
-            "target": "CompizRejuvenated",
+            "name": "Debug CompizUltron",
+            "target": "CompizUltron",
             "configuration": "debug",
-            "preLaunchTask": "swift: Build Debug CompizRejuvenated"
+            "preLaunchTask": "swift: Build Debug CompizUltron"
         },
         {
             "type": "swift",
             "request": "launch",
             "args": [],
             "cwd": "${workspaceFolder:compiz}",
-            "name": "Release CompizRejuvenated",
-            "target": "CompizRejuvenated",
+            "name": "Release CompizUltron",
+            "target": "CompizUltron",
             "configuration": "release",
-            "preLaunchTask": "swift: Build Release CompizRejuvenated"
+            "preLaunchTask": "swift: Build Release CompizUltron"
         }
     ]
 }

@@ -7,7 +7,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     override init() {
         super.init()
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "flame", accessibilityDescription: "Compiz Rejuvenated")
+            button.image = NSImage(systemSymbolName: "flame", accessibilityDescription: "Compiz Ultron")
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -81,7 +81,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "Quit Compiz Rejuvenated", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "Quit Compiz Ultron", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quitItem)
     }
 

@@ -26,13 +26,13 @@ final class WindowCapture {
 
             return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         } catch {
-            NSLog("Compiz Rejuvenated: window capture failed for window \(windowID): \(error)")
+            NSLog("Compiz Ultron: window capture failed for window \(windowID): \(error)")
             return nil
         }
     }
 
     /// What's on screen *behind* a window, over the window's own rect —
-    /// the display captured with that window (and Compiz Rejuvenated's own overlays)
+    /// the display captured with that window (and Compiz Ultron's own overlays)
     /// left out. An open effect draws this over another app's real window,
     /// which can't be hidden directly, so the effect can build the window
     /// up from nothing instead of animating on top of it.
@@ -56,13 +56,13 @@ final class WindowCapture {
 
             return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         } catch {
-            NSLog("Compiz Rejuvenated: backdrop capture failed for window \(windowID): \(error)")
+            NSLog("Compiz Ultron: backdrop capture failed for window \(windowID): \(error)")
             return nil
         }
     }
 }
 
-/// Captures one of Compiz Rejuvenated's own windows exactly as the window server
+/// Captures one of Compiz Ultron's own windows exactly as the window server
 /// composites it: translucent title bar, Liquid Glass controls (the tab
 /// strip) and rounded corners included. ScreenCaptureKit's own-process
 /// content (macOS 14.4+) needs no Screen Recording permission. It falls back
@@ -100,16 +100,16 @@ private func captureOwnWindowComposited(_ window: NSWindow) async -> CGImage? {
         return try await SCScreenshotManager.captureImage(
             contentFilter: SCContentFilter(desktopIndependentWindow: scWindow), configuration: config)
     } catch {
-        NSLog("Compiz Rejuvenated: own-window capture failed, using layer render: \(error)")
+        NSLog("Compiz Ultron: own-window capture failed, using layer render: \(error)")
         return nil
     }
 }
 
-/// Captures one of Compiz Rejuvenated's own windows — the whole window, title bar and
+/// Captures one of Compiz Ultron's own windows — the whole window, title bar and
 /// traffic lights included — by rendering the frame view (NSThemeFrame)
 /// that hosts the content view into a bitmap. This needs no Accessibility
 /// or Screen Recording permission at all — it isn't screen capture, just
-/// normal Core Animation compositing — so Compiz Rejuvenated can animate its own
+/// normal Core Animation compositing — so Compiz Ultron can animate its own
 /// windows (e.g. Preferences) even before those permissions are granted.
 ///
 /// Deliberately renders via `CALayer.render(in:)` rather than

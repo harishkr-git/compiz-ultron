@@ -295,7 +295,7 @@ enum BMWTextures {
               let texture = try? MTKTextureLoader(device: device).newTexture(URL: url, options: [
                   .SRGB: false, .generateMipmaps: false
               ]) else {
-            NSLog("Compiz Rejuvenated: missing Burn-My-Windows texture \(name).png")
+            NSLog("Compiz Ultron: missing Burn-My-Windows texture \(name).png")
             return nil
         }
         cache[name] = texture

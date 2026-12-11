@@ -1,6 +1,6 @@
 # Retrospective: what we'd do differently if we rebuilt from scratch
 
-Compiz Rejuvenated (first called Combust) grew one request at a time:
+Compiz Ultron (first called Combust, then Compiz Rejuvenated) grew one request at a time:
 - a close effect, then open effects, then Wobbly;
 - then per-effect settings;
 - then 29 Compiz ports, Matrix, and a ported Incinerate.

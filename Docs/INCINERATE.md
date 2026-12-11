@@ -28,7 +28,7 @@ second matched the reference because it was built and checked frame by
 frame against it. This page records what made the difference, so the next
 effect modeled on a reference starts from the second approach.
 
-Code: `incinerateFragment` in `Sources/CompizRejuvenated/Effects/ShaderSource.swift`.
+Code: `incinerateFragment` in `Sources/CompizUltron/Effects/ShaderSource.swift`.
 General shader and testing lessons are in
 [`EFFECT_DEVELOPMENT.md`](EFFECT_DEVELOPMENT.md).
 

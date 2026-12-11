@@ -1,6 +1,6 @@
 # Burn-My-Windows ports
 
-Compiz Rejuvenated includes effects ported from
+Compiz Ultron includes effects ported from
 [Burn-My-Windows](https://github.com/Schneegans/Burn-My-Windows), a GNOME Shell and KDE
 extension by Simon Schneegans, licensed GPL-3.0-or-later.
 
@@ -38,7 +38,7 @@ effect becomes Energize A.
 ## How they're ported
 
 `Scripts/bmw_translate.py` turns Burn-My-Windows' GLSL (`resources/shaders/*.frag` plus
-`common.glsl`) into `Sources/CompizRejuvenated/Effects/BMWShaderSource.swift`.
+`common.glsl`) into `Sources/CompizUltron/Effects/BMWShaderSource.swift`.
 
 The structure:
 

@@ -11,7 +11,7 @@ enum MetalContext {
             return try device.makeLibrary(source: ShaderSource.metalSource + "\n" + BMWShaderSource.metalSource,
                                           options: nil)
         } catch {
-            NSLog("Compiz Rejuvenated: failed to compile shaders: \(error)")
+            NSLog("Compiz Ultron: failed to compile shaders: \(error)")
             return nil
         }
     }()

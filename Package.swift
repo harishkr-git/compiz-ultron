@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "compiz-rejuvenated",
+    name: "compiz-ultron",
     platforms: [
         .macOS(.v14)
     ],
     targets: [
         .executableTarget(
-            name: "CompizRejuvenated",
-            path: "Sources/CompizRejuvenated"
+            name: "CompizUltron",
+            path: "Sources/CompizUltron"
         )
     ]
 )

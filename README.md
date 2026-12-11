@@ -1,4 +1,4 @@
-# Compiz Rejuvenated
+# Compiz Ultron
 
 A macOS menu-bar app that gives *any* window — Finder, Safari, TextEdit,
 whatever — an animated close/open effect, with effects ported straight from
@@ -20,7 +20,7 @@ the system default), wobbly windows while dragging, and focus effects.
 ## Why it works this way
 
 macOS has no public (or usable private) API to hook into WindowServer's own
-compositing the way GNOME Shell extensions can. So Compiz Rejuvenated doesn't modify the
+compositing the way GNOME Shell extensions can. So Compiz Ultron doesn't modify the
 real close/open animation — it **simulates** it: it watches window lifecycle
 events system-wide via the Accessibility API, grabs a screenshot of the
 window via ScreenCaptureKit, and plays a GPU shader effect over an overlay
@@ -36,12 +36,12 @@ Known limitations:
   the real window is already gone by the time the destroy notification
   arrives — so it can be briefly stale if content changed right before close.
 - The adjust effects (`WobblyWindow`: wobbly/glide maximize/minimize, and
-  wobbly dragging) only apply to windows Compiz Rejuvenated itself creates (currently
+  wobbly dragging) only apply to windows Compiz Ultron itself creates (currently
   just Preferences). Overriding `zoom(_:)`/`miniaturize(_:)`/`sendEvent(_:)`
   only works for a window class we own. There's no Accessibility-level hook
   for intercepting another app's zoom/miniaturize or drag the way
   window-created/destroyed can be observed. Minimize also has no
-  real Dock tile to shrink toward (Compiz Rejuvenated has no Dock icon), so it
+  real Dock tile to shrink toward (Compiz Ultron has no Dock icon), so it
   approximates the target as a small rect at the bottom-center of the
   screen and just hides the window — reopen via the status-bar menu.
 
@@ -54,8 +54,8 @@ string rather than as an offline `.metallib` (the offline `metal`/`metallib`
 compiler ships only with Xcode.app).
 
 ```sh
-./Scripts/build_app.sh   # builds + assembles + ad-hoc signs Compiz Rejuvenated.app
-open Compiz Rejuvenated.app
+./Scripts/build_app.sh   # builds + assembles + ad-hoc signs Compiz Ultron.app
+open Compiz Ultron.app
 ```
 
 Or just `swift build --build-system native -c release` to iterate on the
@@ -63,19 +63,19 @@ binary directly without re-bundling.
 
 ## First launch: permissions
 
-Compiz Rejuvenated needs two permissions, both prompted automatically on first launch:
+Compiz Ultron needs two permissions, both prompted automatically on first launch:
 
 1. **Accessibility** — to see window-created/destroyed events for every app.
 2. **Screen Recording** — to screenshot a window's content for the effect.
 
 If you miss a prompt, grant them manually in *System Settings → Privacy &
 Security → Accessibility* / *Screen Recording*, then relaunch (or use the
-"Open Settings" buttons in Compiz Rejuvenated's own Preferences window). Because the
+"Open Settings" buttons in Compiz Ultron's own Preferences window). Because the
 app is only ad-hoc signed, re-running `build_app.sh` keeps the same bundle
-identifier (`com.craftanything.compiz-rejuvenated`) so the grants should carry over
+identifier (`com.craftanything.compiz-ultron`) so the grants should carry over
 across rebuilds without needing to re-approve each time.
 
-Compiz Rejuvenated runs as a menu-bar-only app (no Dock icon) — look for the flame
+Compiz Ultron runs as a menu-bar-only app (no Dock icon) — look for the flame
 icon. The menu lets you toggle it on/off, pick the close/open/adjust
 effect, and open the full Preferences window. Its Close, Open and Adjust
 tabs show the picked effect's own adjustments under the picker, modeled on
@@ -88,7 +88,7 @@ shortcuts.
 
 ```
 Package.swift
-Sources/CompizRejuvenated/
+Sources/CompizUltron/
   main.swift                     entry point
   AppDelegate.swift               permission flow + startup
   WindowWatcher.swift             AX observers, window lifecycle, screenshot cache

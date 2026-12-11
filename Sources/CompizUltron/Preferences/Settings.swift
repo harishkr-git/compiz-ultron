@@ -49,7 +49,7 @@ final class Settings: ObservableObject {
     }
 
     private init() {
-        Self.migrateFromCombust(into: UserDefaults.standard)
+        Self.migrateFromOldNames(into: UserDefaults.standard)
         self.isEnabled = defaults.object(forKey: Key.isEnabled) as? Bool ?? true
         self.closeEffect = CloseEffect(rawValue: defaults.string(forKey: Key.closeEffect) ?? "") ?? .burn
         // The hand-made "energize" open effect became Burn-My-Windows' Energize A.
@@ -61,13 +61,15 @@ final class Settings: ObservableObject {
         self.excludedBundleIDs = Set(defaults.stringArray(forKey: Key.excludedBundleIDs) ?? [])
     }
 
-    /// The app used to be called Combust (bundle ID com.craftanything.combust).
-    /// On the first launch under the new ID, carry its settings over.
-    private static func migrateFromCombust(into defaults: UserDefaults) {
-        let migratedKey = "migratedFromCombust"
+    /// The app was called Compiz Rejuvenated (com.craftanything.compiz-rejuvenated)
+    /// and before that Combust (com.craftanything.combust). On the first launch
+    /// under this ID, carry the most recent of their settings over.
+    private static func migrateFromOldNames(into defaults: UserDefaults) {
+        let migratedKey = "migratedFromOldNames"
         guard !defaults.bool(forKey: migratedKey) else { return }
         if defaults.object(forKey: Key.closeEffect) == nil,
-           let old = defaults.persistentDomain(forName: "com.craftanything.combust") {
+           let old = ["com.craftanything.compiz-rejuvenated", "com.craftanything.combust"].lazy
+               .compactMap({ defaults.persistentDomain(forName: $0) }).first {
             for (key, value) in old { defaults.set(value, forKey: key) }
         }
         defaults.set(true, forKey: migratedKey)

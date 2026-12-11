@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if accessibilityGranted && screenRecordingGranted {
                 WindowWatcher.shared.start()
             } else {
-                NSLog("Compiz Rejuvenated: waiting for permissions (accessibility: \(accessibilityGranted), screen recording: \(screenRecordingGranted))")
+                NSLog("Compiz Ultron: waiting for permissions (accessibility: \(accessibilityGranted), screen recording: \(screenRecordingGranted))")
                 // Keep retrying quietly; the user grants these via System
                 // Settings while the app is already running.
                 self.retryStartUntilPermitted()

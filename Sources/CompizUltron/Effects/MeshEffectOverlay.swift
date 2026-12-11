@@ -51,7 +51,7 @@ final class MeshEffectOverlay: NSObject, MTKViewDelegate {
                                               duration: duration, tuning: tuning, backdrop: backdrop,
                                               reversed: reversed, followsPointer: followsPointer,
                                               onReady: onReady, onComplete: onComplete) else {
-            NSLog("Compiz Rejuvenated: couldn't start mesh effect, skipping")
+            NSLog("Compiz Ultron: couldn't start mesh effect, skipping")
             onReady?()
             onComplete?()
             return

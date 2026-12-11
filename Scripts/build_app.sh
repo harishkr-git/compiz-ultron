@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Compiz Rejuvenated and assembles it into "Compiz Rejuvenated.app", ad-hoc signed so
+# Builds Compiz Ultron and assembles it into "Compiz Ultron.app", ad-hoc signed so
 # Accessibility/Screen Recording TCC grants persist across rebuilds.
 set -euo pipefail
 
@@ -8,11 +8,11 @@ cd "$(dirname "$0")/.."
 CONFIG="release"
 BUILD_SYSTEM="native" # this machine only has the Command Line Tools, not full Xcode
 
-echo "==> Building Compiz Rejuvenated ($CONFIG)"
+echo "==> Building Compiz Ultron ($CONFIG)"
 swift build --build-system "$BUILD_SYSTEM" -c "$CONFIG"
 
 BIN_PATH=$(swift build --build-system "$BUILD_SYSTEM" -c "$CONFIG" --show-bin-path)
-APP_DIR="Compiz Rejuvenated.app"
+APP_DIR="Compiz Ultron.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES_DIR="$CONTENTS/Resources"
@@ -21,7 +21,7 @@ echo "==> Assembling $APP_DIR"
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
-cp "$BIN_PATH/CompizRejuvenated" "$MACOS_DIR/CompizRejuvenated"
+cp "$BIN_PATH/CompizUltron" "$MACOS_DIR/CompizUltron"
 cp Resources/Info.plist "$CONTENTS/Info.plist"
 # Burn-My-Windows' images used by its ported effects (shards, dust, brush).
 cp -R Resources/BMW "$RESOURCES_DIR/BMW"

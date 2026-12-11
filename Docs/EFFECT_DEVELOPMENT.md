@@ -180,7 +180,7 @@ well under a second (see "Timing" below).
 
 ### Driving the UI to trigger effects
 
-System Events (`tell application "System Events" to tell process "Compiz Rejuvenated"`)
+System Events (`tell application "System Events" to tell process "Compiz Ultron"`)
 can click menu items, buttons, checkboxes, and **set a slider's value
 directly** (`set value of slider 1 of window "..." to 1.3`) — confirmed this
 actually fires the control's real target-action (not just a visual change)
@@ -205,7 +205,7 @@ by checking that a bound label updated afterward. Two gotchas:
   short effect's default duration. For diagnostic screenshots, temporarily
   lengthen that effect's Duration in Preferences (see above), test, and
   **always put it back afterward** with the tab's Reset to Defaults. Verify
-  with `defaults read com.craftanything.compiz-rejuvenated effectParameters` before
+  with `defaults read com.craftanything.compiz-ultron effectParameters` before
   calling a session done.
 - **"No windows" from an AX query does not mean the effect finished.** The
   real `NSWindow` is ordered out (hidden) essentially immediately, in
@@ -214,7 +214,7 @@ by checking that a bound label updated afterward. Two gotchas:
   on its own afterward. Don't use "is the real window still in the AX window
   list" as a stand-in for "is the overlay still playing."
 - After any burst of AX-driven clicking, re-check
-  `defaults read com.craftanything.compiz-rejuvenated` — a stray click can silently
+  `defaults read com.craftanything.compiz-ultron` — a stray click can silently
   toggle something you didn't intend (this happened once: "Enable window
   effects" got switched off mid-session by an unrelated click, making every
   subsequent close look like the effect wasn't running at all, when actually
@@ -258,7 +258,7 @@ either way.
 - Ad-hoc codesigning means a rebuild can invalidate a previously-granted
   Accessibility permission, so the system consent dialog may reappear after
   `build_app.sh`. That's expected friction, not a regression — it doesn't
-  block testing an effect on Compiz Rejuvenated's own window (which only needs the
+  block testing an effect on Compiz Ultron's own window (which only needs the
   class's own `zoom`/`miniaturize`/`close` overrides, not Accessibility); it
   only matters for the cross-app `WindowWatcher` feature.
 
@@ -285,11 +285,11 @@ either way.
    `init(close:)`/`init(open:)`.
 4. It automatically shows up in the menu bar and Preferences pickers, with
    its adjustments under the picker.
-5. Test it with `Scripts/shot.sh` against Compiz Rejuvenated's own Preferences window
+5. Test it with `Scripts/shot.sh` against Compiz Ultron's own Preferences window
    (`isEnabled` on, pick the effect, lengthen its Duration temporarily for
    diagnostic frames), then run the green-screen test specifically for any
    term meant to fade near a moving front. Use Reset to Defaults and confirm
-   `defaults read com.craftanything.compiz-rejuvenated` looks right before calling it
+   `defaults read com.craftanything.compiz-ultron` looks right before calling it
    done.
 6. Faster than screenshots for tuning the look: compile `ShaderSource.metalSource` in a small
    standalone Swift tool and render frames at fixed progress values
@@ -327,7 +327,7 @@ over itself.
   t = 1.
 - **Other apps' windows can't be hidden.** For an open effect, the real
   window is already on screen. `WindowCapture.captureBackdrop` grabs what's
-  *behind* it: the display with that window and Compiz Rejuvenated's own overlays
+  *behind* it: the display with that window and Compiz Ultron's own overlays
   excluded. The overlay draws that "clean plate" over the window's rect so
   the effect can build the window up from nothing. Every open effect gets
   it, shader or mesh.

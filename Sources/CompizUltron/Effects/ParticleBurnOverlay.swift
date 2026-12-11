@@ -127,7 +127,7 @@ final class ParticleBurnOverlay: NSObject, MTKViewDelegate {
               let overlay = ParticleBurnOverlay(image: image, frame: frame, screen: screen, duration: duration,
                                                 options: options, reversed: reversed,
                                                 onReady: onReady, onComplete: onComplete) else {
-            NSLog("Compiz Rejuvenated: couldn't start particle burn, skipping")
+            NSLog("Compiz Ultron: couldn't start particle burn, skipping")
             onReady?()
             onComplete?()
             return

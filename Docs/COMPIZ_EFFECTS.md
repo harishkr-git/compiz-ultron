@@ -1,13 +1,13 @@
 # Compiz effect ports
 
-Compiz Rejuvenated includes 29 open/close effects ported from Compiz's animation plugins.
+Compiz Ultron includes 29 open/close effects ported from Compiz's animation plugins.
 Each one has exactly the options its plugin's metadata defines, with the same
 defaults and ranges, plus a per-effect Duration. Every effect is written as a
 close effect. As in Compiz, opening a window plays the same effect in reverse.
 That is why every port appears in both the Close and the Open menu, and each
 menu keeps its own settings.
 
-Code: `Sources/CompizRejuvenated/Effects/CompizEffect.swift` (the catalogue and its
+Code: `Sources/CompizUltron/Effects/CompizEffect.swift` (the catalogue and its
 options), `CompizMeshEffects.swift` (grid models), `PolygonEffects.swift`
 (polygon engine) and `ParticleBurnOverlay.swift` (particles).
 
@@ -45,7 +45,7 @@ projecting, so large tilted faces don't warp.
 ## Where the ports differ from Compiz
 
 - **Durations.** Compiz sets one duration per event, 150–200 ms by default.
-  Compiz Rejuvenated gives each effect its own duration instead, and picks the defaults
+  Compiz Ultron gives each effect its own duration instead, and picks the defaults
   itself.
 - **End fade.** Some effects change no opacity in Compiz, so the window simply
   vanishes on the last frame. Here they fade out over the last 10% instead:

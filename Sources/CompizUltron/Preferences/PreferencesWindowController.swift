@@ -28,7 +28,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         let window = WobblyWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 720),
                                    styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                    backing: .buffered, defer: false)
-        window.title = "Compiz Rejuvenated Preferences"
+        window.title = "Compiz Ultron Preferences"
         window.center()
         self.init(window: window)
         window.delegate = self

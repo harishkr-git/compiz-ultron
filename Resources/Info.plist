@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Compiz Rejuvenated</string>
+    <string>Compiz Ultron</string>
     <key>CFBundleDisplayName</key>
-    <string>Compiz Rejuvenated</string>
+    <string>Compiz Ultron</string>
     <key>CFBundleIdentifier</key>
-    <string>com.craftanything.compiz-rejuvenated</string>
+    <string>com.craftanything.compiz-ultron</string>
     <key>CFBundleExecutable</key>
-    <string>CompizRejuvenated</string>
+    <string>CompizUltron</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

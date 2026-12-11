@@ -98,7 +98,7 @@ final class OverlayWindow {
                                backdrop: (CGImage, CGRect)?,
                                onReady: (() -> Void)?, onComplete: (() -> Void)?) {
         guard let device = MetalContext.device, let library = MetalContext.library else {
-            NSLog("Compiz Rejuvenated: Metal is unavailable, skipping effect")
+            NSLog("Compiz Ultron: Metal is unavailable, skipping effect")
             onReady?()
             onComplete?()
             return
@@ -141,7 +141,7 @@ final class OverlayWindow {
             .SRGB: false,
             .generateMipmaps: false
         ]) else {
-            NSLog("Compiz Rejuvenated: failed to upload window texture")
+            NSLog("Compiz Ultron: failed to upload window texture")
             return false
         }
 
@@ -169,7 +169,7 @@ final class OverlayWindow {
                                                 aspect: aspect,
                                                 tuning: tuning,
                                                 onFinished: { [weak self] in self?.finish() }) else {
-            NSLog("Compiz Rejuvenated: failed to build pipeline for \(fragmentFunctionName)")
+            NSLog("Compiz Ultron: failed to build pipeline for \(fragmentFunctionName)")
             return false
         }
 
