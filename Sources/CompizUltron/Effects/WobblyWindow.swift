@@ -333,7 +333,7 @@ final class WobblyWindow: NSWindow {
             drag.hasMoved = true
             self.drag = drag
             focusEffectPending = false
-            snapTargets = currentSnapTargets()
+            snapTargets = WobblyMesh.snapTargets(on: screen)
             beginMeshDrag()
         }
 
@@ -401,44 +401,7 @@ final class WobblyWindow: NSWindow {
     /// with Snap Inverted, while it isn't.
     private func updateSnapping() {
         guard let mesh, drag?.hasMoved == true else { return }
-        let values = wobblyValues
-        let keys: [NSEvent.ModifierFlags] = [.shift, .control, .option, .command]
-        let key = keys[min(max(Int(values["snapKey"]), 0), keys.count - 1)]
-        let held = NSEvent.modifierFlags.contains(key)
-        let enabled = held != values.isOn("snapInverted")
-        mesh.setSnapping(enabled ? snapTargets : nil)
-    }
-
-    /// What a dragged window can snap to: the screen's usable area and the
-    /// facing edges of other windows on screen. Window bounds are readable
-    /// without any permission; this app's own windows are skipped.
-    private func currentSnapTargets() -> WobblyMesh.SnapTargets {
-        var targets = WobblyMesh.SnapTargets(vertical: [], horizontal: [])
-        if let area = screen?.visibleFrame {
-            targets.vertical += [(Float(area.minX), Float(area.minY), Float(area.maxY)),
-                                 (Float(area.maxX), Float(area.minY), Float(area.maxY))]
-            targets.horizontal += [(Float(area.minY), Float(area.minX), Float(area.maxX)),
-                                   (Float(area.maxY), Float(area.minX), Float(area.maxX))]
-        }
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[String: Any]] ?? []
-        for info in list {
-            guard (info[kCGWindowLayer as String] as? Int) == 0,
-                  (info[kCGWindowOwnerPID as String] as? Int32) != ownPID,
-                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
-                  let x = bounds["X"], let y = bounds["Y"], let w = bounds["Width"], let h = bounds["Height"],
-                  w > 1, h > 1 else { continue }
-            // Quartz window bounds are top-left based; flip to AppKit's.
-            let r = CGRect(x: x, y: primaryHeight - y - h, width: w, height: h)
-            // A west edge snaps to another window's east edge, and so on.
-            targets.vertical += [(Float(r.maxX), Float(r.minY), Float(r.maxY)),
-                                 (Float(r.minX), Float(r.minY), Float(r.maxY))]
-            targets.horizontal += [(Float(r.maxY), Float(r.minX), Float(r.maxX)),
-                                   (Float(r.minY), Float(r.minX), Float(r.maxX))]
-        }
-        return targets
+        mesh.setSnapping(WobblyMesh.snapEnabled(wobblyValues, flags: NSEvent.modifierFlags) ? snapTargets : nil)
     }
 
     // MARK: - Shiver (Compiz's Map Effect, Focus Effect and Shiver action)
@@ -542,22 +505,8 @@ final class WobblyWindow: NSWindow {
         guard effect == .wobbly, mesh == nil, !isGliding, let last = samples.last,
               let first = samples.last(where: { last.time - $0.time >= 0.06 }) ?? samples.first,
               last.time - first.time > 0.01, CACurrentMediaTime() - last.time < 0.15 else { return }
-        let dt = CGFloat(last.time - first.time)
-        let left = Float((last.frame.minX - first.frame.minX) / dt)
-        let right = Float((last.frame.maxX - first.frame.maxX) / dt)
-        let bottom = Float((last.frame.minY - first.frame.minY) / dt)
-        let top = Float((last.frame.maxY - first.frame.maxY) / dt)
-        guard max(abs(left), abs(right), abs(bottom), abs(top)) > 40 else { return }
-
-        // Per mass (row 0 at the top): the momentum of the edges around it.
-        var perMass: [SIMD2<Float>] = []
-        for j in 0..<4 {
-            for i in 0..<4 {
-                let u = Float(i) / 3, v = Float(j) / 3
-                perMass.append(SIMD2(left * (1 - u) + right * u, top * (1 - v) + bottom * v))
-            }
-        }
-        let still = [0, 3, 12, 15].min { simd_length(perMass[$0]) < simd_length(perMass[$1]) } ?? 0
+        guard let (perMass, still) = WobblyMesh.edgeMomentum(from: first.frame, to: last.frame,
+                                                             over: CGFloat(last.time - first.time)) else { return }
 
         Task { @MainActor [weak self] in
             guard let self, let image = await captureOwnWindow(self), let screen = self.screen,

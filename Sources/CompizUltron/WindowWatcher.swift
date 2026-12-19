@@ -26,6 +26,10 @@ final class WindowWatcher {
     private init() {}
 
     func start() {
+        // Drags and title-bar double clicks on other apps' windows.
+        DispatchQueue.main.async { MainActor.assumeIsolated { ForeignWobble.shared.start() } }
+        // Ready for the first window opened: the first list takes ~1 s.
+        DispatchQueue.main.async { MainActor.assumeIsolated { WindowCapture.shared.refreshStanding() } }
         for app in NSWorkspace.shared.runningApplications {
             observe(app: app)
         }
@@ -82,6 +86,9 @@ final class WindowWatcher {
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         AXObserverAddNotification(axObserver, axApp, kAXWindowCreatedNotification as CFString, refcon)
         AXObserverAddNotification(axObserver, axApp, kAXFocusedWindowChangedNotification as CFString, refcon)
+        // For Wobbly after another app's window is resized or maximized.
+        AXObserverAddNotification(axObserver, axApp, kAXWindowMovedNotification as CFString, refcon)
+        AXObserverAddNotification(axObserver, axApp, kAXWindowResizedNotification as CFString, refcon)
 
         CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(axObserver), .defaultMode)
 
@@ -101,6 +108,10 @@ final class WindowWatcher {
         case kAXFocusedWindowChangedNotification:
             trackWindowForDestruction(element)
             captureSnapshot(for: element)
+            MainActor.assumeIsolated { ForeignWobble.shared.noteFrame(of: element) }
+        case kAXWindowMovedNotification, kAXWindowResizedNotification:
+            guard !isExcluded(element) else { return }
+            MainActor.assumeIsolated { ForeignWobble.shared.windowChanged(element) }
         default:
             break
         }
@@ -128,33 +139,88 @@ final class WindowWatcher {
         windowCache[key] = WindowInfo(windowID: windowID, axFrame: axFrame, image: nil)
     }
 
+    /// Smaller than any real window: macOS opens and closes tiny untitled
+    /// "dialogs" (66 × 20 pt, over the traffic lights) as apps come
+    /// forward. An effect on one played as a speck of noise beside the
+    /// window.
+    private static func isTooSmall(_ axFrame: CGRect) -> Bool {
+        axFrame.width < 100 || axFrame.height < 50
+    }
+
+    /// The window server's window behind `element`, if it is a window
+    /// one opens and closes: not a pop-up the app draws as a window of its
+    /// own, which says nothing of what it is (subrole AXUnknown). Opera's
+    /// context menu, its address bar's suggestions and the shade over the
+    /// page under them are such windows: effects on them broke up the
+    /// suggestions, and the page, as you typed.
+    private static func windowID(ofWindow element: AXUIElement) -> CGWindowID? {
+        var role: AnyObject?, subrole: AnyObject?
+        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
+        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        guard (role as? String) == kAXWindowRole, (subrole as? String) != kAXUnknownSubrole else { return nil }
+        return AXBridge.windowID(for: element)
+    }
+
+    /// A menu, pop-up or the like: at the menu bar's level or above (a
+    /// context menu: 101). Effects on Opera's showed a shrunken copy of the
+    /// whole browser window behind the menu, and broke it up when the menu
+    /// went. Not listed yet (a window just made): not one.
+    private static func isMenuLevel(_ windowID: CGWindowID) -> Bool {
+        guard let info = (CGWindowListCopyWindowInfo(.optionIncludingWindow, windowID) as? [[String: Any]])?.first,
+              let layer = info[kCGWindowLayer as String] as? Int else { return false }
+        return layer >= Int(CGWindowLevelForKey(.mainMenuWindow))
+    }
+
     private func handleWindowCreated(_ element: AXUIElement) {
         guard !isExcluded(element) else { return }
+        guard let axFrame = AXBridge.frame(of: element), !Self.isTooSmall(axFrame),
+              let windowID = Self.windowID(ofWindow: element) else { return }
         trackWindowForDestruction(element)
 
-        guard let axFrame = AXBridge.frame(of: element), axFrame.width > 1, axFrame.height > 1 else { return }
-        guard let windowID = AXBridge.windowID(for: element) else { return }
-
+        // Hidden at once behind what's behind it: capturing the window
+        // itself has to wait for its first paint.
+        let cover = Task { @MainActor in
+            await OpenCover.show(windowID: windowID, axFrame: axFrame, skip: { Self.isMenuLevel(windowID) })
+        }
         // Let the window finish its first real paint before we screenshot it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self else { return }
-            Task { @MainActor in
-                async let capturedImage = WindowCapture.shared.captureImage(windowID: windowID, pointSize: axFrame.size)
-                async let capturedBackdrop = WindowCapture.shared.captureBackdrop(windowID: windowID, axFrame: axFrame)
-                guard let image = await capturedImage else { return }
-                let backdrop = await capturedBackdrop
-                let key = AXElementKey(element: element)
-                if var info = self.windowCache[key] {
-                    info.image = image
-                    self.windowCache[key] = info
-                }
-                let cocoaFrame = Geometry.axFrameToCocoa(axFrame)
-                EffectPlayer.playOpen(Settings.shared.openEffect, image: image, frame: cocoaFrame, backdrop: backdrop)
+            self?.playOpen(element, windowID: windowID, axFrame: axFrame, cover: cover)
+        }
+    }
+
+    /// Captures the window and plays the open effect, at once: any wait
+    /// shows the window before its effect (unless it's covered).
+    private func playOpen(_ element: AXUIElement, windowID: CGWindowID, axFrame: CGRect,
+                          cover coverTask: Task<OpenCover?, Never>) {
+        guard !Self.isMenuLevel(windowID) else {
+            Task { @MainActor in await coverTask.value?.remove() }
+            return
+        }
+        Task { @MainActor in
+            let cover = await coverTask.value
+            async let capturedImage = WindowCapture.shared.captureImage(windowID: windowID, pointSize: axFrame.size)
+            async let capturedBackdrop = cover == nil
+                ? WindowCapture.shared.captureBackdrop(windowID: windowID, axFrame: axFrame) : nil
+            guard let image = await capturedImage else {
+                cover?.remove()
+                return
             }
+            let backdrop = await capturedBackdrop ?? cover?.image
+            let key = AXElementKey(element: element)
+            if var info = self.windowCache[key] {
+                info.image = image
+                self.windowCache[key] = info
+            }
+            let cocoaFrame = Geometry.axFrameToCocoa(axFrame)
+            EffectPlayer.playOpen(Settings.shared.openEffect, image: image, frame: cocoaFrame, backdrop: backdrop)
+            // The effect's overlay is in front of the cover and draws the
+            // same backdrop: gone under it once that's on screen.
+            cover?.remove(after: 0.25)
         }
     }
 
     private func handleWindowDestroyed(_ element: AXUIElement) {
+        MainActor.assumeIsolated { ForeignWobble.shared.windowGone(element) }
         let key = AXElementKey(element: element)
         guard let info = windowCache.removeValue(forKey: key), let image = info.image else { return }
         let cocoaFrame = Geometry.axFrameToCocoa(info.axFrame)
@@ -163,8 +229,9 @@ final class WindowWatcher {
 
     private func captureSnapshot(for element: AXUIElement) {
         guard !isExcluded(element) else { return }
-        guard let axFrame = AXBridge.frame(of: element), axFrame.width > 1, axFrame.height > 1 else { return }
-        guard let windowID = AXBridge.windowID(for: element) else { return }
+        guard let axFrame = AXBridge.frame(of: element), !Self.isTooSmall(axFrame),
+              let windowID = Self.windowID(ofWindow: element),
+              !Self.isMenuLevel(windowID) else { return }
         let key = AXElementKey(element: element)
 
         Task { @MainActor [weak self] in
@@ -184,5 +251,6 @@ final class WindowWatcher {
         guard AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &focusedWindow) == .success,
               let window = focusedWindow else { return }
         captureSnapshot(for: window as! AXUIElement)
+        MainActor.assumeIsolated { ForeignWobble.shared.noteFrame(of: window as! AXUIElement) }
     }
 }

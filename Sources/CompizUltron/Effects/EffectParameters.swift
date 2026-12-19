@@ -111,20 +111,22 @@ let incinerateStarts = ["Pointer", "Random edge", "Random edge (Burn-My-Windows)
 
 /// Burn-My-Windows' Incinerate settings, with its defaults (2 s; scale 1;
 /// turbulence 0.3; colour rgb(255, 180, 127); start at the pointer).
+/// Smoke is an addition: how thick the smoke trail is, where 1 is BMW's own.
 let incinerateParameters: [EffectParameter] = [
     .duration(2.0),
     .slider("scale", "Scale", 0.1...3, 1, format: "%.2f"),
     .slider("turbulence", "Turbulence", 0...1, 0.3, format: "%.2f"),
     .color("color", "Colour", 1, 180.0 / 255, 127.0 / 255),
+    .slider("smoke", "Smoke", 0...3, 1.5, format: "%.2f"),
     .choice("startAt", "Fire starts at", incinerateStarts),
 ]
 
 /// params0 = (scale, turbulence, opening, duration); params1 = (seed, and
-/// the window's size, set when played); tint = colour.
+/// the window's size, set when played); tint = (colour, smoke).
 func incinerateTuning(_ v: EffectValues, opening: Bool) -> ShaderTuning {
     var t = ShaderTuning()
     t.params0 = SIMD4(v["scale"], v["turbulence"], opening ? 1 : 0, Float(v.duration))
-    t.tint = SIMD4(v.color("color"), 1)
+    t.tint = SIMD4(v.color("color"), v["smoke"])
     return t
 }
 

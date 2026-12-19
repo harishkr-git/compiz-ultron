@@ -19,7 +19,10 @@ trail of smoke, sparks and ash behind it.
 > different from a close-button start. The other choices are additions:
 > "Random edge" (every edge equally likely), Centre, the four edges and the
 > four corners. It also works as an open effect, the
-> window burning into view, as in BMW. The rest of this page describes the
+> window burning into view, as in BMW. A Smoke slider (0–3, also an
+> addition) scales how thick BMW's smoke trail is: 1 is BMW's own amount,
+> and the default is 1.5, slightly smokier. The embers stay at BMW's amount.
+> The rest of this page describes the
 > earlier hand-tuned version and the method behind it, which still applies
 > to effects with no source to port.
 

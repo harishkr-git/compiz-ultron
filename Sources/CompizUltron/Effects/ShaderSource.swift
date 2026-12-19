@@ -453,7 +453,8 @@ enum ShaderSource {
     ///
     /// Adjustments: params0 = (scale, turbulence, opening 0/1, duration s),
     /// params1 = (seed.x, seed.y, window width pt, window height pt),
-    /// tint = colour; u.startPos is the start point (window UV).
+    /// tint = (colour, smoke amount: 1 is BMW's); u.startPos is the start
+    /// point (window UV).
     fragment float4 incinerateFragment(VertexOut in [[stage_in]],
                                         texture2d<float> tex [[texture(0)]],
                                         sampler samp [[sampler(0)]],
@@ -466,6 +467,7 @@ enum ShaderSource {
         float2 uSeed = u.params1.xy;
         float2 uSize = max(u.params1.zw, float2(1.0));
         float3 uColor = u.tint.rgb;
+        float uSmoke = max(u.tint.w, 0.0);
         float uProgress = u.progress;
 
         float SCORCH_WIDTH = 0.2 * uScale;
@@ -520,7 +522,10 @@ enum ShaderSource {
         // Smoke and embers.
         if (smokeRange.x < gradient && gradient < smokeRange.y) {
             float smoke = smokeMask * smokeNoise;
-            oColor = bmwAlphaOver(oColor, float4(0.5 * float3(smoke), smoke));
+            // The Smoke setting thickens (or thins) the haze; the embers
+            // below keep BMW's amount.
+            float smokeA = clamp(smoke * uSmoke, 0.0, 1.0);
+            oColor = bmwAlphaOver(oColor, float4(0.5 * float3(smoke), smokeA));
 
             float emberNoise = bmwSimplex2DFractal(uv * 0.05 + uSeed -
                                                    smokeNoise * float2(0.0, 0.3 * smokeMask * uDuration));

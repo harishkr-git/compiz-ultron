@@ -255,12 +255,143 @@ Then confirm in the real app:
 
 ## 8. Limits
 
-- **Compiz Ultron's own windows only.** macOS gives no way to hide another app's
-  window and draw a stand-in in its place, so dragging or maximizing
-  Safari or Terminal can't wobble. Today this means the Preferences window.
-- **One screen.** The overlay covers the screen the window was on when the
-  effect started. If you drag onto another display, the wobble is clipped
-  at the screen edge until the real window reappears.
+- **Other apps' windows.** `ForeignWobble` gives them the same wobble
+  as our own windows, as far as macOS allows. Another app's window can't
+  be hidden, so the overlay draws a capture of what's behind it (just
+  around the window and its shadow) over it, and the wobbling capture of
+  the window on top. An event tap (Accessibility permission) lets the
+  real window be held still while the wobble plays, and put where the
+  wobble came to rest only at the end: the mesh holds its last frame
+  (`holdWhenSettled`) until the real window is there, then the overlay
+  goes, with no fade.
+  - **The cover is live, and only where the real window is.** Each
+    frame, the cover is cut to the real window (and its shadow, plus
+    16 pt) as the window server has it then, plus where it's landing
+    once let go; everything else on every screen is the screen itself.
+    Under that is the screen around the window, live (`LiveBackdrop`):
+    ScreenCaptureKit screenshots of just that area, three in flight at
+    once (about 60 a second, like the display), without the window and
+    without any of our windows (the filter takes every app but ours, so
+    even an overlay made mid-drag never captures itself). So a video
+    playing behind or beside a held window, on either screen, keeps
+    playing. Screenshots, not a stream: a stream lights macOS's
+    screen-recording indicator in the menu bar for every drag (and,
+    measured against these, stalled more often and cost more), while
+    screenshots don't light it. A live frame draws over the still
+    captures, so anything it doesn't span yet shows the still one; the
+    first comes about 40 ms after the drag starts. Capturing starts only
+    while a drag is held (or a maximize or resize wobble plays), so the
+    landing spot, under the settling wobble, keeps the still capture.
+    A capture is shared and outlives its last user by 1.5 s (idle), so a
+    wobble of the same window straight after (grabbed again, say) has
+    live frames at once. If screenshots fail five times in a row, it
+    streams instead (`CU_LIVE_STREAM=1` forces that, for comparing).
+  - **Dragging.** A press in a window's top 60 pt (title bar or unified
+    toolbar) captures the window and what's behind it on every screen at
+    once (about 100 ms; 60 ms later for a window behind others, so its
+    title bar has redrawn as active) and uploads them as textures, in case
+    the press becomes a drag. The drag starts as soon as the window server
+    shows the window moved, checked on each drag event (Accessibility's
+    "moved" notification comes ~0.1 s later, by when a fast drag has
+    carried the window far, even onto another screen, where it would show
+    through, held, beside its wobble); the notification still starts it if
+    that check missed it. Usually the captures are already in. Until they are, the window just follows
+    the mouse. Then the tap stops passing drag events on, and the mesh is
+    built where the window really is: it shows about 20 ms later (40 ms
+    for the first drag after launch, while Metal builds its pipelines).
+    The mesh follows the mouse at the offset from the press, and snaps
+    (Snap key) as our own windows do. Moves already on their way still
+    land after the hold; the cover follows the window there, read from
+    the window server every frame (Accessibility's position lags ~0.1 s
+    behind a fast drag). The press's
+    frame (not the one last seen settled, which a move nothing noticed
+    leaves out of date) decides whether the drag is a title-bar drag and
+    sets the grab offset. The window keeps below the menu bar of the
+    screen the mouse is on (or the nearest one).
+  - **Letting go.** The release is held back while a cover of what's
+    behind the window's new place goes up (the press's capture on its
+    own screen; on another screen, a capture taken as soon as the window
+    or its shadow reaches it, from a fresh window list so our overlays
+    are left out). Once that frame is on screen, the release is passed
+    on and the system moves the window there as it would for any drag,
+    while the wobble settles over it. So a click on the settling window
+    reaches the real window, and it lands where it should. An
+    Accessibility move isn't used for this: some apps (VS Code and other
+    Electron apps) refuse one to some places straddling two displays,
+    and even jump back to an earlier position. It's used only to correct
+    the place once the wobble settles, and not at all when the window is
+    already there. If the release is missed entirely, a 50 ms check of
+    the mouse button lets the drag go, and a watchdog (every 0.5 s) ends
+    any drag that outlives the button or a wobble that never settles, so
+    one stuck drag can't leave every later drag of every window
+    unwobbled.
+  - **Grabbing it again while it settles.** The press waits (sending the
+    held-back release first) until the window server has the window
+    where it was let go, by its top-left corner, nudging it there after
+    40 ms and giving up at 150 ms. Let through earlier, the press would
+    hit whatever was there before, and an Accessibility move after it
+    would cancel the drag it starts. Drags and a release meanwhile wait
+    with it. The wobble then ends at once, without moving the window
+    again, and the new drag starts from the last one's captures (the
+    backdrops never include the window), so it's held from its first
+    move. A window can land at another size (some take the size they
+    last had on that screen): then only the window is captured again,
+    before the press is let through, since a capture of a window being
+    dragged waits for the drag to end.
+  - **Across displays.** The overlay is one panel per screen: the main
+    one runs the model and draws each frame into the others the window
+    reaches, each made the first time it does. Each is in its own
+    screen's colour space, the one its captures come in (byte
+    for byte the profile AppKit reports), with the window's capture
+    converted into it once; drawn in the first screen's space, the other
+    screen's cover showed as a lighter patch.
+  - **Measured** with a guarded test matrix of 41 drags of a test window
+    over a green screen with a "video" band (a yellow bar sweeping a
+    blue band on each screen at 60 fps): same screen at four speeds and
+    a tiny drag, into each menu bar, each way across the displays, back
+    and forth within one drag, a drop straddling both, fast zigzags on
+    each screen and across them, fast circles over the edge, far ends of
+    both screens and back three times without letting go, corner to
+    corner, along the bottom edges with the window mostly off screen,
+    rapid crossings of the seam, flicks to the far ends, a pause at
+    each end, a click 100 ms after letting go, and a second drag 5, 20,
+    50 and 100 ms after letting go, on the same screen and back across.
+    Both screens are recorded throughout and every frame checked for a
+    second copy of the window and for a second or stopped bar: every
+    case wobbles (the second drags too), ends exactly where expected with
+    no overlay left behind, the real window is in place (so a click on
+    its title bar reaches it) 30 to 100 ms after letting go, and the
+    video keeps playing on both screens. Against the same matrix with a
+    stream instead of screenshots, the recording indicator came on for
+    every drag (none with screenshots), the video behind stopped for 3+
+    frames 7 times (up to ~0.5 s; once with screenshots, ~70 ms), and
+    the capture service used about 60% CPU during drags (12% with
+    screenshots, ours 4% more).
+    On both displays (the built-in one in Display P3), the cover matches
+    the screen it hides to within capture noise, and the last wobble
+    frame and the real window are identical.
+  - **Maximize and restore by double-clicking the title bar.** A second
+    click on a plain spot (not a control) in a window's top 36 pt is
+    taken, unless System Settings' title-bar double click is set to
+    Minimize or nothing, or the window already fills the screen with no
+    frame of ours to restore. The mesh glides to the visible frame
+    (corners pinned) or back to the saved frame (middle anchor) over
+    Duration, and the real window is resized at the end, 80 ms before the
+    overlay goes so it has redrawn. The capture is at the old size, so a
+    maximize shows the old layout stretched until the real window takes
+    over.
+  - **Anything else** (a resize by an edge, a zoom from the app's own
+    button, a menu or a shortcut) is only seen afterwards. When it's over
+    (the mouse let go, or no notification for 30 ms), the window and its
+    shadow are covered and the mesh is flung with the change's momentum:
+    for a resize by hand, each edge's speed over its last ~60 ms, as our
+    own windows do, the wobble showing within about 50 ms of letting go
+    (what's behind the window is captured while it's being resized); for
+    a zoom, the whole change over 0.3 s, at most 1500 pt/s, about 0.1 s
+    after it. The corner that moved least is held still, so the mesh
+    settles exactly on the real window. Entering or leaving full screen
+    doesn't wobble.
+  - **Not offered** for other apps: minimize, Shiver, focus effects.
 - **No real Dock tile.** Compiz Ultron has no Dock icon, so minimize shrinks
   toward a small rect at the bottom-centre of the screen and hides the
   window. Reopen it from the menu bar.

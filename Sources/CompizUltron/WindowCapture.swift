@@ -60,6 +60,138 @@ final class WindowCapture {
             return nil
         }
     }
+
+    // MARK: - Wobble captures
+
+    /// The list of shareable windows takes tens of milliseconds to fetch.
+    /// A wobble starts it as soon as a window begins to change, so it's
+    /// ready by the time the change is over.
+    private var prefetched: (task: Task<SCShareableContent?, Never>, time: CFTimeInterval)?
+
+    func prefetchContent() {
+        if let prefetched, CACurrentMediaTime() - prefetched.time < 0.5 { return }
+        prefetched = (Task { try? await SCShareableContent.current }, CACurrentMediaTime())
+    }
+
+    func recentContent(containing windowID: CGWindowID) async -> SCShareableContent? {
+        if let prefetched, CACurrentMediaTime() - prefetched.time < 2,
+           let content = await prefetched.task.value,
+           content.windows.contains(where: { $0.windowID == windowID }) {
+            return content
+        }
+        return try? await SCShareableContent.current
+    }
+
+    private func scale(for axRect: CGRect) -> CGFloat {
+        NSScreen.screens.first { $0.frame.intersects(Geometry.axFrameToCocoa(axRect)) }?.backingScaleFactor ?? 2
+    }
+
+    /// A window at `pointSize`, without its shadow.
+    func captureWindowQuickly(windowID: CGWindowID, pointSize: CGSize, near axRect: CGRect) async -> CGImage? {
+        guard let content = await recentContent(containing: windowID),
+              let scWindow = content.windows.first(where: { $0.windowID == windowID }) else { return nil }
+        let scale = scale(for: axRect)
+        let config = SCStreamConfiguration()
+        config.width = max(1, Int((pointSize.width * scale).rounded()))
+        config.height = max(1, Int((pointSize.height * scale).rounded()))
+        config.showsCursor = false
+        config.ignoreShadowsSingleWindow = true
+        return try? await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: scWindow), configuration: config)
+    }
+
+    /// What's behind a window (and Compiz Ultron's own overlays) over
+    /// `axRect`, Quartz coordinates.
+    func captureBehindQuickly(windowID: CGWindowID, axRect: CGRect) async -> CGImage? {
+        guard let content = await recentContent(containing: windowID),
+              let scWindow = content.windows.first(where: { $0.windowID == windowID }),
+              let display = content.displays.first(where: { $0.frame.intersects(axRect) }) else { return nil }
+        let scale = scale(for: axRect)
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let excluded = [scWindow] + content.windows.filter { $0.owningApplication?.processID == ownPID }
+        let config = SCStreamConfiguration()
+        config.sourceRect = axRect.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+        config.width = max(1, Int((axRect.width * scale).rounded()))
+        config.height = max(1, Int((axRect.height * scale).rounded()))
+        config.showsCursor = false
+        return try? await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(display: display, excludingWindows: excluded), configuration: config)
+    }
+
+    /// A window list kept for `captureBehindNewWindow`: a fresh one takes
+    /// 30–150 ms (the first, ~1 s), longer than a new window takes to show.
+    private var standing: SCShareableContent?
+
+    /// Fetches the standing window list (again), in the background.
+    func refreshStanding() {
+        Task { @MainActor in
+            if let content = try? await SCShareableContent.current { standing = content }
+        }
+    }
+
+    /// What's behind a window that's only just been made, over `axRect`
+    /// (Quartz coordinates), as soon as possible: from the standing list,
+    /// without waiting for a new one. The window (often on screen already
+    /// when it's reported) isn't on that list, so it's left out with
+    /// everything of its app's, and the rest of the app put back.
+    func captureBehindNewWindow(windowID: CGWindowID, axRect: CGRect) async -> CGImage? {
+        defer { refreshStanding() }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let ownerPID = ((CGWindowListCopyWindowInfo(.optionIncludingWindow, windowID) as? [[String: Any]])?.first?[
+            kCGWindowOwnerPID as String] as? pid_t)
+        let filter: SCContentFilter
+        let display: SCDisplay
+        if let ownerPID, let standing, !standing.windows.contains(where: { $0.windowID == windowID }),
+           let shown = standing.displays.first(where: { $0.frame.intersects(axRect) }) {
+            display = shown
+            let apps = standing.applications.filter { $0.processID == ownPID || $0.processID == ownerPID }
+            let others = standing.windows.filter { $0.owningApplication?.processID == ownerPID }
+            filter = SCContentFilter(display: shown, excludingApplications: apps, exceptingWindows: others)
+        } else {
+            guard let content = try? await SCShareableContent.current,
+                  let shown = content.displays.first(where: { $0.frame.intersects(axRect) }) else { return nil }
+            display = shown
+            let excluded = content.windows.filter { $0.windowID == windowID || $0.owningApplication?.processID == ownPID }
+            filter = SCContentFilter(display: shown, excludingWindows: excluded)
+        }
+        let scale = scale(for: axRect)
+        let config = SCStreamConfiguration()
+        config.sourceRect = axRect.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+        config.width = max(1, Int((axRect.width * scale).rounded()))
+        config.height = max(1, Int((axRect.height * scale).rounded()))
+        config.showsCursor = false
+        return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    }
+
+    /// A window at `pointSize`, and what's behind it over `backdropAXRect`
+    /// (Quartz coordinates), taken together.
+    /// What's behind a window over all of another screen (AX coordinates),
+    /// for a drag that's reached it. From a fresh window list, so overlays
+    /// we put up during the drag are left out too.
+    func captureScreenBehind(windowID: CGWindowID, screenAXFrame: CGRect) async -> CGImage? {
+        guard let content = try? await SCShareableContent.current,
+              let display = content.displays.first(where: { $0.frame.intersects(screenAXFrame) }) else { return nil }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let excluded = content.windows.filter {
+            $0.windowID == windowID || $0.owningApplication?.processID == ownPID
+        }
+        let scale = scale(for: screenAXFrame)
+        let config = SCStreamConfiguration()
+        config.sourceRect = screenAXFrame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+        config.width = max(1, Int((screenAXFrame.width * scale).rounded()))
+        config.height = max(1, Int((screenAXFrame.height * scale).rounded()))
+        config.showsCursor = false
+        return try? await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(display: display, excludingWindows: excluded), configuration: config)
+    }
+
+    func captureWindowAndBackdrop(windowID: CGWindowID, pointSize: CGSize,
+                                  backdropAXRect: CGRect) async -> (window: CGImage, backdrop: CGImage)? {
+        async let window = captureWindowQuickly(windowID: windowID, pointSize: pointSize, near: backdropAXRect)
+        async let backdrop = captureBehindQuickly(windowID: windowID, axRect: backdropAXRect)
+        guard let windowImage = await window, let backdropImage = await backdrop else { return nil }
+        return (windowImage, backdropImage)
+    }
 }
 
 /// Captures one of Compiz Ultron's own windows exactly as the window server

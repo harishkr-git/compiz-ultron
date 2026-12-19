@@ -31,6 +31,15 @@ enum AXBridge {
         return CGRect(origin: origin, size: size)
     }
 
+    /// An ordinary document window, not a sheet, panel, popover or dialog.
+    static func isStandardWindow(_ element: AXUIElement) -> Bool {
+        var subrole: AnyObject?
+        guard AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success else {
+            return false
+        }
+        return (subrole as? String) == kAXStandardWindowSubrole
+    }
+
     static func pid(for element: AXUIElement) -> pid_t? {
         var pid: pid_t = 0
         let result = AXUIElementGetPid(element, &pid)

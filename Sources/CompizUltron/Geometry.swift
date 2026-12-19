@@ -13,4 +13,9 @@ enum Geometry {
         let y = primaryHeight - axFrame.origin.y - axFrame.height
         return CGRect(x: axFrame.origin.x, y: y, width: axFrame.width, height: axFrame.height)
     }
+
+    /// The same flip the other way (it's its own inverse).
+    static func cocoaFrameToAX(_ cocoaFrame: CGRect) -> CGRect {
+        axFrameToCocoa(cocoaFrame)
+    }
 }

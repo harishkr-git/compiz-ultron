@@ -16,6 +16,8 @@ Every effect list is sorted A to Z, and an effect that works both ways has
 the same name in the Close and Open lists. For its own windows the app also
 offers an adjust effect for maximize/minimize (Compiz-style wobbly or
 the system default), wobbly windows while dragging, and focus effects.
+Other apps' windows wobble too: while dragged (with snapping), when
+maximized or restored by double-clicking the title bar, and after a resize.
 
 ## Why it works this way
 
@@ -36,8 +38,13 @@ Known limitations:
   the real window is already gone by the time the destroy notification
   arrives — so it can be briefly stale if content changed right before close.
 - The adjust effects (`WobblyWindow`: wobbly/glide maximize/minimize, and
-  wobbly dragging) only apply to windows Compiz Ultron itself creates (currently
-  just Preferences). Overriding `zoom(_:)`/`miniaturize(_:)`/`sendEvent(_:)`
+  wobbly dragging) fully apply only to windows Compiz Ultron itself creates
+  (currently just Preferences). Other apps' windows get most of it
+  (`ForeignWobble`; see Docs/WOBBLY.md): a press on a title bar captures
+  the window and what's behind it straight away, an event tap holds the
+  real window still during a drag or a title-bar double-click zoom, the
+  capture of what's behind it covers it, and it's moved or resized to where
+  the wobble ends. Overriding `zoom(_:)`/`miniaturize(_:)`/`sendEvent(_:)`
   only works for a window class we own. There's no Accessibility-level hook
   for intercepting another app's zoom/miniaturize or drag the way
   window-created/destroyed can be observed. Minimize also has no
