@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🔥 Compiz Ultron
+<img src="Docs/media/icon.png" width="128" alt="Compiz Ultron's icon: a bent window with a flame in front of it">
+
+# Compiz Ultron
 
 ### Set your Mac's windows on fire.
 
@@ -24,8 +26,8 @@ Burn-My-Windows and a few of its own.
 - **57 effects.** 53 work when a window closes, 52 when one opens. Pick any pair you like.
 - **Wobbly windows.** Drag a window and it bends, swings and settles like jelly.
 - **226 settings.** Speed, colours, direction, gravity, sparks: every effect can be tuned.
-- **Out of the way.** It lives in your menu bar, with no Dock icon, no account and no
-  internet connection.
+- **Out of the way.** It lives in your menu bar, with no Dock icon and no account, and
+  it only goes online when you ask it to check for updates.
 
 ## A few favourites
 
@@ -90,11 +92,11 @@ for when you've gone too far.
 
 ## Always one click away
 
-<img src="Docs/media/menu.png" width="880" alt="The flame menu in the menu bar, with the list of close effects open and Broken Glass highlighted">
+<img src="Docs/media/menu.png" width="880" alt="The menu open under the flame in the menu bar, with a switch, the four effect pickers and the commands, next to the About window">
 
-Everything is behind the flame in your menu bar. Swap effects, switch the whole thing off for
-a while, or open Preferences. If there's an app you'd rather leave alone, add it to the
-excluded apps and it never gets an effect.
+Everything is behind the flame in your menu bar. Swap effects, switch the whole thing off
+for a while, open Preferences or check for a newer version. If there's an app you'd rather
+leave alone, add it to the excluded apps and it never gets an effect.
 
 ## Install
 
@@ -135,7 +137,10 @@ Screen Recording is a lot to ask for, so here is exactly what the app does with 
   and about 60 a second while one wobbles, until it settles.
 - **Pictures stay in memory.** It keeps 100 MB of window pictures at most, and never saves
   one to disk.
-- **Nothing leaves your Mac.** There is no networking code in the app at all.
+- **Your pictures never leave your Mac.** The app goes online for one thing only: when you
+  choose **Check for Updates**, it asks GitHub for the number of the latest release. It sends
+  nothing about you or your Mac, though GitHub sees your IP address, as any website does. It
+  never checks by itself, and never downloads or installs anything.
 
 Now and then, Control Center may list Compiz Ultron as having used screen recording. It's one
 of those pictures being taken.

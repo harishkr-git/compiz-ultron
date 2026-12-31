@@ -482,7 +482,7 @@ Where this departs from Compiz:
 
 ### Focus effects (core animation plugin)
 
-The Focus tab (and the menu bar's Focus Effect) offers Compiz's focus
+The Focus tab (and the menu bar's Focus picker) offers Compiz's focus
 animations: None (default) and Wave, 0.3 s by default.
 
 - **Wave:** the Wave effect's wave runs down the window once, with no fade.

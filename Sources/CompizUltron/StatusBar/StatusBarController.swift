@@ -1,119 +1,85 @@
 import AppKit
 
-final class StatusBarController: NSObject, NSMenuDelegate {
+/// The menu bar icon and the menu that drops from it. The menu is a popover
+/// rather than an `NSMenu`, because only a popover has a beak pointing at
+/// the icon. It takes the keyboard without making Compiz Ultron the active
+/// app, so the window you were in stays in front and isn't pictured again.
+final class StatusBarController: NSObject, NSPopoverDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private var preferencesWindowController: NSWindowController?
+    private let popover = NSPopover()
+    private let menu = StatusMenuViewController()
+    private var preferencesWindowController: PreferencesWindowController?
+    private var aboutWindowController: AboutWindowController?
+    private var outsideClicks: Any?
+    /// The click that closed the menu, if one did.
+    private var closingClick: TimeInterval?
 
     override init() {
         super.init()
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "flame", accessibilityDescription: "Compiz Ultron")
+            button.image = StatusIcon.image
+            button.target = self
+            button.action = #selector(toggleMenu)
+            // On the press, as menus open.
+            button.sendAction(on: [.leftMouseDown, .rightMouseDown])
         }
-        let menu = NSMenu()
-        menu.delegate = self
-        statusItem.menu = menu
+        menu.dismiss = { [weak self] in self?.popover.close() }
+        menu.openPreferences = { [weak self] in self?.openPreferences() }
+        menu.openAbout = { [weak self] in self?.openAbout(checkingForUpdates: false) }
+        menu.checkForUpdates = { [weak self] in self?.openAbout(checkingForUpdates: true) }
+        popover.contentViewController = menu
+        popover.behavior = .transient
+        popover.animates = false
+        popover.delegate = self
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        let settings = Settings.shared
-
-        let enabledItem = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled), keyEquivalent: "")
-        enabledItem.target = self
-        enabledItem.state = settings.isEnabled ? .on : .off
-        menu.addItem(enabledItem)
-
-        menu.addItem(.separator())
-
-        let closeMenu = NSMenu()
-        for effect in CloseEffect.menuOrder {
-            let item = NSMenuItem(title: effect.displayName, action: #selector(selectCloseEffect(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = effect
-            item.state = settings.closeEffect == effect ? .on : .off
-            closeMenu.addItem(item)
+    @objc private func toggleMenu() {
+        // A click on the icon while the menu is open first closes it as a
+        // click outside it, then arrives here. It mustn't open it again.
+        if let click = NSApp.currentEvent?.timestamp, click == closingClick { return }
+        guard !popover.isShown, let button = statusItem.button else {
+            popover.close()
+            return
         }
-        let closeItem = NSMenuItem(title: "Close Effect", action: nil, keyEquivalent: "")
-        closeItem.submenu = closeMenu
-        menu.addItem(closeItem)
-
-        let openMenu = NSMenu()
-        for effect in OpenEffect.menuOrder {
-            let item = NSMenuItem(title: effect.displayName, action: #selector(selectOpenEffect(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = effect
-            item.state = settings.openEffect == effect ? .on : .off
-            openMenu.addItem(item)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        let window = menu.view.window
+        window?.makeKey()
+        // Otherwise the switch starts out with a focus ring around it.
+        window?.makeFirstResponder(nil)
+        // The button clears its highlight once the click is over.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.statusItem.button?.highlight(self.popover.isShown)
         }
-        let openItem = NSMenuItem(title: "Open Effect", action: nil, keyEquivalent: "")
-        openItem.submenu = openMenu
-        menu.addItem(openItem)
-
-        let adjustMenu = NSMenu()
-        for effect in AdjustEffect.menuOrder {
-            let item = NSMenuItem(title: effect.displayName, action: #selector(selectAdjustEffect(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = effect
-            item.state = settings.adjustEffect == effect ? .on : .off
-            adjustMenu.addItem(item)
+        // Clicks in other apps, which a popover in an inactive app can miss.
+        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            self?.popover.close()
         }
-        let adjustItem = NSMenuItem(title: "Adjust Effect", action: nil, keyEquivalent: "")
-        adjustItem.submenu = adjustMenu
-        menu.addItem(adjustItem)
-
-        let focusMenu = NSMenu()
-        for effect in FocusEffect.menuOrder {
-            let item = NSMenuItem(title: effect.displayName, action: #selector(selectFocusEffect(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = effect
-            item.state = settings.focusEffect == effect ? .on : .off
-            focusMenu.addItem(item)
-        }
-        let focusItem = NSMenuItem(title: "Focus Effect", action: nil, keyEquivalent: "")
-        focusItem.submenu = focusMenu
-        menu.addItem(focusItem)
-
-        menu.addItem(.separator())
-
-        let preferencesItem = NSMenuItem(title: "Preferences…", action: #selector(openPreferences), keyEquivalent: ",")
-        preferencesItem.target = self
-        menu.addItem(preferencesItem)
-
-        menu.addItem(.separator())
-
-        let quitItem = NSMenuItem(title: "Quit Compiz Ultron", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.addItem(quitItem)
     }
 
-    @objc private func toggleEnabled() {
-        Settings.shared.isEnabled.toggle()
+    func popoverWillClose(_ notification: Notification) {
+        closingClick = NSApp.currentEvent?.timestamp
     }
 
-    @objc private func selectCloseEffect(_ sender: NSMenuItem) {
-        guard let effect = sender.representedObject as? CloseEffect else { return }
-        Settings.shared.closeEffect = effect
+    func popoverDidClose(_ notification: Notification) {
+        statusItem.button?.highlight(false)
+        if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
+        outsideClicks = nil
     }
 
-    @objc private func selectOpenEffect(_ sender: NSMenuItem) {
-        guard let effect = sender.representedObject as? OpenEffect else { return }
-        Settings.shared.openEffect = effect
+    private func openPreferences() {
+        let controller = preferencesWindowController ?? PreferencesWindowController()
+        preferencesWindowController = controller
+        controller.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
-    @objc private func selectAdjustEffect(_ sender: NSMenuItem) {
-        guard let effect = sender.representedObject as? AdjustEffect else { return }
-        Settings.shared.adjustEffect = effect
-    }
-
-    @objc private func selectFocusEffect(_ sender: NSMenuItem) {
-        guard let effect = sender.representedObject as? FocusEffect else { return }
-        Settings.shared.focusEffect = effect
-    }
-
-    @objc private func openPreferences() {
-        if preferencesWindowController == nil {
-            preferencesWindowController = PreferencesWindowController()
-        }
-        preferencesWindowController?.showWindow(nil)
+    private func openAbout(checkingForUpdates: Bool) {
+        let controller = aboutWindowController ?? AboutWindowController()
+        aboutWindowController = controller
+        // First, so the window's open effect already shows it checking.
+        if checkingForUpdates { controller.checkForUpdates() }
+        controller.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 }

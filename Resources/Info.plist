@@ -10,6 +10,8 @@
     <string>com.craftanything.compiz-ultron</string>
     <key>CFBundleExecutable</key>
     <string>CompizUltron</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

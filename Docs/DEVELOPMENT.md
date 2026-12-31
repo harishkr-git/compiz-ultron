@@ -26,7 +26,7 @@ same; it's just not the literal compositor pipeline.
   any other way (⌘W, say) is shown as it looked at the last of those.
 - The adjust effects (`WobblyWindow`: wobbly/glide maximize/minimize, and
   wobbly dragging) fully apply only to windows Compiz Ultron itself creates
-  (currently just Preferences). Other apps' windows get most of it
+  (Preferences and About). Other apps' windows get most of it
   (`ForeignWobble`; see [WOBBLY.md](WOBBLY.md)): a press on a title bar captures
   the window and what's behind it straight away, an event tap holds the
   real window still during a drag or a title-bar double-click zoom, the
@@ -73,7 +73,11 @@ Sources/CompizUltron/
   AccessibilityBridge.swift       AXUIElement -> CGWindowID (private API), frame/pid helpers
   Geometry.swift                  AX (top-left origin) <-> AppKit (bottom-left origin) frame conversion
   PermissionsManager.swift        Accessibility / Screen Recording permission handling
-  StatusBar/StatusBarController.swift   menu bar icon + menu
+  StatusBar/StatusBarController.swift   menu bar icon, and opening and closing its menu
+  StatusBar/StatusMenuViewController.swift   what's in the menu: switch, effect pickers, commands
+  StatusBar/StatusIcon.swift             the flame in colour
+  About/AboutWindowController.swift      version, update check, licence and credits
+  About/UpdateChecker.swift              asks GitHub for the latest release, only when the user does
   Preferences/Settings.swift             UserDefaults-backed settings
   Preferences/PreferencesWindowController.swift   plain AppKit prefs panel (Close/Open/Adjust/Focus tabs)
   Preferences/EffectSettingsView.swift            the picked effect's sliders, colour wells and pop-ups
@@ -98,11 +102,14 @@ Sources/CompizUltron/
   Effects/ForeignWobble.swift     wobbly for other apps' windows: covers and holds the real window, then moves it
   Effects/LiveBackdrop.swift      what's behind a wobbling window, kept up to date
   Effects/OpenCover.swift         covers a window that's just opened until its open effect starts
+  Effects/EffectWindowController.swift  open/close effects for the app's own windows (Preferences, About)
   Effects/WobblyWindow.swift      NSWindow subclass: adjust effects for zoom/miniaturize + wobbly drag
   Effects/WobblyMesh.swift        Compiz-style spring-mass model drawn as a Bézier-patch mesh
 Resources/Info.plist              app bundle Info.plist (LSUIElement = true)
+Resources/AppIcon.icns            app icon, drawn by Scripts/make_icon.swift
 Resources/BMW/                    Burn-My-Windows' own images (shards, dust, brush)
 Scripts/build_app.sh              build + bundle + ad-hoc codesign
+Scripts/make_icon.swift           draws the app icon (only needed after changing it)
 Scripts/bmw_translate.py          turns Burn-My-Windows' shaders into BMWShaderSource.swift
 Scripts/shot.sh                   self-screenshot helper, see Docs/EFFECT_DEVELOPMENT.md
 Docs/EFFECTS.md                   every effect with a clip and its settings
@@ -130,6 +137,29 @@ Docs/media/                       the README's screenshots and clips
    with its `look` (`.shader(name, padding:)` or `.mesh(...)`).
 3. List its adjustments (duration first) in `Effects/EffectParameters.swift`.
 4. It automatically shows up in the menu bar and Preferences pickers.
+
+## Publishing a release
+
+**Check for Updates** compares the app's version with the tag of the newest GitHub release that
+isn't a draft or a pre-release. The repository has to be public for it to see any.
+
+1. Raise `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist`, and
+   commit and push that.
+2. Build the app and zip it:
+
+   ```sh
+   ./Scripts/build_app.sh
+   ditto -c -k --keepParent "Compiz Ultron.app" Compiz-Ultron.zip
+   ```
+
+3. Publish it, with the same number as the tag:
+
+   ```sh
+   gh release create v0.2.0 Compiz-Ultron.zip --title "Compiz Ultron 0.2.0" --generate-notes
+   ```
+
+The app isn't notarised by Apple, so whoever downloads it has to allow it once in
+*System Settings → Privacy & Security* before it opens.
 
 ## Further reading
 
