@@ -1,3 +1,6 @@
+// The physics is ported from Compiz's wobbly plugin: (C) 2005 Novell, Inc.
+// Its licence is in THIRD_PARTY_NOTICES.md.
+
 import AppKit
 import MetalKit
 import QuartzCore

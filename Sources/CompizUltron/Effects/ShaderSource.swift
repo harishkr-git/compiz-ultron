@@ -1,3 +1,6 @@
+// Matrix and Incinerate are ported from Burn-My-Windows: GPL-3.0-or-later,
+// (c) Simon Schneegans. See THIRD_PARTY_NOTICES.md.
+
 /// The effect shaders, compiled at runtime via `MTLDevice.makeLibrary(source:options:)`.
 ///
 /// They're embedded as a string rather than built offline as a .metallib

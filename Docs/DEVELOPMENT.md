@@ -62,6 +62,8 @@ and add it again.
 ## Project layout
 
 ```
+LICENSE                           GPL-3.0, for the whole app
+THIRD_PARTY_NOTICES.md            whose code and images the app uses, and their notices
 Package.swift
 Sources/CompizUltron/
   main.swift                     entry point

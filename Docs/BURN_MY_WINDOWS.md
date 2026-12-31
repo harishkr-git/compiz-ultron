@@ -111,5 +111,7 @@ runtime instead; see `MatrixFont.swift`.
 
 ## Licence
 
-Burn-My-Windows is GPL-3.0-or-later, and these ports — code and images — are derived from
-it. Distributing this app means distributing it under GPL-3.0.
+Burn-My-Windows' code is GPL-3.0-or-later and these ports are derived from it, so the whole app
+is under [GPL-3.0-or-later](../LICENSE) too. The three images are under
+[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Who wrote what is in
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

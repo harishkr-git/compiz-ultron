@@ -84,3 +84,9 @@ projecting, so large tilted faces don't warp.
 - **Another app's window opening with Burn (Compiz) or Bonanza.** These two
   don't cover the real window with a backdrop. For another app's window, the
   real window can show behind the effect while it opens.
+
+## Licence
+
+The plugins are GPL-2.0-or-later. The ports are used under version 3, with the rest of the app
+(see [LICENSE](../LICENSE)). Who wrote what is in
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

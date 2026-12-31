@@ -1,3 +1,6 @@
+// Contains code ported from Compiz's animation plugins: GPL-2.0-or-later,
+// (C) 2006 Erkin Bahceci and others. See THIRD_PARTY_NOTICES.md.
+
 import CoreGraphics
 import Foundation
 import simd

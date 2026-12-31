@@ -25,6 +25,8 @@ cp "$BIN_PATH/CompizUltron" "$MACOS_DIR/CompizUltron"
 cp Resources/Info.plist "$CONTENTS/Info.plist"
 # Burn-My-Windows' images used by its ported effects (shards, dust, brush).
 cp -R Resources/BMW "$RESOURCES_DIR/BMW"
+# The licence and notices have to go wherever the app goes.
+cp LICENSE THIRD_PARTY_NOTICES.md "$RESOURCES_DIR/"
 
 echo "==> Ad-hoc signing"
 codesign --force --deep --sign - "$APP_DIR"

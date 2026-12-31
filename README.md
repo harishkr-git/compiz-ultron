@@ -161,11 +161,18 @@ Compiz Ultron is written in Swift and Metal and has no other dependencies.
 
 ## Credits
 
-- **[Burn-My-Windows](https://github.com/Schneegans/Burn-My-Windows)** by Simon Schneegans:
-  18 of the effects, with all their settings. It's licensed under GPL-3.0-or-later, and so
-  are the ports.
+- **[Burn-My-Windows](https://github.com/Schneegans/Burn-My-Windows)** by Simon Schneegans and
+  contributors: 18 of the effects, with all their settings.
 - **Compiz** and the people behind its plugins, kept going by
   [compiz-reloaded](https://github.com/compiz-reloaded): 24 effects and the wobbly windows.
-- **[animationjc](https://github.com/Eignar17/animationjc-compiz-0.8)** by Eignar17: 5 effects.
+- **[animationjc](https://github.com/Eignar17/animationjc-compiz-0.8)** by Eignar17, from the
+  Compiz 0.9 plugin: 5 effects.
 
-The other 10 were made for this app.
+The other 10 were made for this app. Everyone's names and notices are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Licence
+
+Compiz Ultron is free software under the [GNU General Public License](LICENSE), version 3 or
+later. You can use it, change it and share it. If you share the app or your own version of it,
+the source code has to be available under the same licence.
