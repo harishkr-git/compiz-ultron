@@ -208,7 +208,10 @@ app never sees the moves. `WobblyWindow.sendEvent` takes the drag over:
   never fight over the same window.
 - `finishNow()` tears the overlay down *before* calling back to the owner
   (inside `withExtendedLifetime`), because the callback is where the owner
-  drops its reference to the mesh.
+  drops its reference to the mesh. The callback is given the mesh, so it
+  needn't capture it: one that does keeps the mesh, its overlay and its
+  captures in memory for good. Every drag or resize of another app's window
+  did until December 2026, up to ~100 MB each time.
 
 ## 7. Testing
 
@@ -290,7 +293,9 @@ Then confirm in the real app:
     toolbar) captures the window and what's behind it on every screen at
     once (about 100 ms; 60 ms later for a window behind others, so its
     title bar has redrawn as active) and uploads them as textures, in case
-    the press becomes a drag. The drag starts as soon as the window server
+    the press becomes a drag (dropped after 2 s if not). A press on the
+    close button only takes the window's picture, for its close effect.
+    The drag starts as soon as the window server
     shows the window moved, checked on each drag event (Accessibility's
     "moved" notification comes ~0.1 s later, by when a fast drag has
     carried the window far, even onto another screen, where it would show

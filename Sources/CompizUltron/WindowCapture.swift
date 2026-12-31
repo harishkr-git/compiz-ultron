@@ -90,6 +90,10 @@ final class WindowCapture {
     func captureWindowQuickly(windowID: CGWindowID, pointSize: CGSize, near axRect: CGRect) async -> CGImage? {
         guard let content = await recentContent(containing: windowID),
               let scWindow = content.windows.first(where: { $0.windowID == windowID }) else { return nil }
+        return await capture(scWindow, pointSize: pointSize, near: axRect)
+    }
+
+    private func capture(_ scWindow: SCWindow, pointSize: CGSize, near axRect: CGRect) async -> CGImage? {
         let scale = scale(for: axRect)
         let config = SCStreamConfiguration()
         config.width = max(1, Int((pointSize.width * scale).rounded()))
@@ -118,9 +122,22 @@ final class WindowCapture {
             contentFilter: SCContentFilter(display: display, excludingWindows: excluded), configuration: config)
     }
 
-    /// A window list kept for `captureBehindNewWindow`: a fresh one takes
-    /// 30–150 ms (the first, ~1 s), longer than a new window takes to show.
+    /// A window list kept for `captureBehindNewWindow` and
+    /// `captureSnapshot`: a fresh one takes 30–150 ms (the first, ~1 s),
+    /// longer than a new window takes to show.
     private var standing: SCShareableContent?
+
+    /// A window's picture for its close effect, as soon as possible: a press
+    /// on the close button leaves ~0.1 s. From the standing list if it has
+    /// the window at this size (where it is doesn't matter), else a new one.
+    func captureSnapshot(windowID: CGWindowID, axFrame: CGRect) async -> CGImage? {
+        let listed = { self.standing?.windows.first { $0.windowID == windowID } }
+        if listed()?.frame.size != axFrame.size, let content = try? await SCShareableContent.current {
+            standing = content
+        }
+        guard let scWindow = listed() else { return nil }
+        return await capture(scWindow, pointSize: axFrame.size, near: axFrame)
+    }
 
     /// Fetches the standing window list (again), in the background.
     func refreshStanding() {

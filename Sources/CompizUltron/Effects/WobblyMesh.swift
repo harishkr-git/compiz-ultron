@@ -135,7 +135,7 @@ final class WobblyMesh: NSObject, MTKViewDelegate {
     private var hasRenderedFirstFrame = false
     private(set) var isFinished = false
     private let onReady: () -> Void
-    private let onSettled: () -> Void
+    private let onSettled: (WobblyMesh) -> Void
     /// What's behind another app's window, drawn first over each rect
     /// (screen coordinates) to cover the real window, which can't be
     /// hidden: where it's held, and where it's put once let go.
@@ -177,7 +177,9 @@ final class WobblyMesh: NSObject, MTKViewDelegate {
     ///     window — the moment to hide the real one.
     ///   - onSettled: the wobble has died down (or `finishNow` was called);
     ///     show the real window again. A drag ends exactly where the real
-    ///     window already is; a transform ends at its target frame.
+    ///     window already is; a transform ends at its target frame. It's
+    ///     given this mesh: don't capture it instead, or the two keep each
+    ///     other (and a screen-sized overlay, ~100 MB) in memory for good.
     ///   - gridResolution, minGridSize: Compiz's drawing grid — about
     ///     `gridResolution` cells across, each at least `minGridSize` pt.
     ///   - backdrop: for another app's window, what's behind it and the
@@ -187,7 +189,7 @@ final class WobblyMesh: NSObject, MTKViewDelegate {
           stiffness: Float, friction: Float, gridResolution: Int = 8, minGridSize: Float = 8,
           backdrop: (image: CGImage, frame: CGRect)? = nil,
           prepared: (window: MTLTexture, backdrop: Backdrop, showing: CGRect)? = nil,
-          onReady: @escaping () -> Void, onSettled: @escaping () -> Void) {
+          onReady: @escaping () -> Void, onSettled: @escaping (WobblyMesh) -> Void) {
         guard let device = MetalContext.device, let library = MetalContext.library,
               let commandQueue = device.makeCommandQueue(),
               let texture = prepared?.window ?? Self.texture(image),
@@ -640,7 +642,7 @@ final class WobblyMesh: NSObject, MTKViewDelegate {
         for mirror in mirrors { mirror.panel.orderOut(nil) }
         // The owner typically drops its reference to us in here; both window
         // changes land in the same main-thread turn, so nothing flashes.
-        withExtendedLifetime(self) { onSettled() }
+        withExtendedLifetime(self) { onSettled(self) }
     }
 
     private func restOffset(_ spring: Spring) -> SIMD2<Float> {

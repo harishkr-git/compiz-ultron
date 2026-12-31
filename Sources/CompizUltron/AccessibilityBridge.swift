@@ -40,6 +40,14 @@ enum AXBridge {
         return (subrole as? String) == kAXStandardWindowSubrole
     }
 
+    /// Whether `point` (Quartz coordinates) is on a window's close button.
+    static func isOnCloseButton(_ point: CGPoint, of window: AXUIElement) -> Bool {
+        var button: AnyObject?
+        guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &button) == .success,
+              let button, let frame = frame(of: button as! AXUIElement) else { return false }
+        return frame.contains(point)
+    }
+
     static func pid(for element: AXUIElement) -> pid_t? {
         var pid: pid_t = 0
         let result = AXUIElementGetPid(element, &pid)

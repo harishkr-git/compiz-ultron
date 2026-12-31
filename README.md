@@ -33,10 +33,12 @@ Known limitations:
 - A few ms of latency between the real close and the overlay appearing.
 - Apps with non-standard window chrome (some Electron apps, games) may not
   be observed correctly through Accessibility.
-- The close effect uses the most recently cached screenshot of the window
-  (refreshed on focus/move/resize and ~every 1.5s while frontmost), since
+- The close effect uses a picture of the window from before it closed, since
   the real window is already gone by the time the destroy notification
-  arrives — so it can be briefly stale if content changed right before close.
+  arrives. One is taken when a window opens, comes to the front or is
+  resized, and when its close button is pressed; never on a timer, which
+  had macOS list the app as recording the screen all day. So a window closed
+  any other way (⌘W, say) is shown as it looked at the last of those.
 - The adjust effects (`WobblyWindow`: wobbly/glide maximize/minimize, and
   wobbly dragging) fully apply only to windows Compiz Ultron itself creates
   (currently just Preferences). Other apps' windows get most of it

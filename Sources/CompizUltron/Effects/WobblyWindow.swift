@@ -63,7 +63,7 @@ final class WobblyWindow: NSWindow {
         return WobblyMesh(image: image, frame: frame, screen: screen, cornerRadius: windowCornerRadius(self),
                           stiffness: values["stiffness"], friction: values["friction"],
                           gridResolution: Int(values["gridResolution"]), minGridSize: values["minGridSize"],
-                          onReady: onReady, onSettled: onSettled)
+                          onReady: onReady, onSettled: { _ in onSettled() })
     }
 
     private var effect: AdjustEffect? {

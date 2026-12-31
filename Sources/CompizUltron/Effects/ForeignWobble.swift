@@ -172,7 +172,15 @@ final class ForeignWobble {
 
     private var tracks: [AXElementKey: Track] = [:]
     private var drag: Drag?
-    private var prefetch: Prefetch?
+    private var prefetch: Prefetch? {
+        didSet {
+            // Of no use after 2 s, and its images (every screen's) are large.
+            guard let time = prefetch?.time else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                if self?.prefetch?.time == time { self?.prefetch = nil }
+            }
+        }
+    }
     /// The last drag position passed on to the system (Quartz coordinates):
     /// where a window it's dragging was last put.
     private var lastPassedDrag: CGPoint?
@@ -398,7 +406,7 @@ final class ForeignWobble {
 
     private func makeMesh(image: CGImage, frame: CGRect, screen: NSScreen, windowID: CGWindowID,
                           backdrop: (image: CGImage, frame: CGRect),
-                          onSettled: @escaping () -> Void) -> WobblyMesh? {
+                          onSettled: @escaping (WobblyMesh) -> Void) -> WobblyMesh? {
         let values = wobblyValues
         let mesh = WobblyMesh(image: image, frame: frame, screen: screen, cornerRadius: Self.cornerRadius,
                               stiffness: values["stiffness"], friction: values["friction"],
@@ -528,6 +536,13 @@ final class ForeignWobble {
         tracks[key] = nil
         savedFrames[key] = nil
         busy.remove(key)
+    }
+
+    /// An app quit: its windows may never be reported gone.
+    func appGone(_ pid: pid_t) {
+        for key in Set(tracks.keys).union(savedFrames.keys) where AXBridge.pid(for: key.element) == pid {
+            windowGone(key.element)
+        }
     }
 
     // MARK: - Dragging
@@ -813,10 +828,11 @@ final class ForeignWobble {
         frame.contains(press) && frame.maxY - press.y <= dragAreaHeight
     }
 
-    /// A press on another app's title bar: capture it and what's behind it
-    /// now, in case it turns into a drag.
+    /// A press on another app's title bar. On its close button: take its
+    /// picture for its close effect. Elsewhere: capture it and what's behind
+    /// it now, in case it turns into a drag.
     private func prefetchForPress(at point: CGPoint) {
-        guard wobblyOn, tap != nil else { return }
+        guard Settings.shared.isEnabled, tap != nil else { return }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
@@ -833,8 +849,13 @@ final class ForeignWobble {
               !Settings.shared.isExcluded(bundleID: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
         else { return }
         let bounds = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
-        guard point.y - bounds.minY <= Self.dragAreaHeight,
-              let screen = Self.screen(for: Geometry.axFrameToCocoa(bounds)) else { return }
+        guard point.y - bounds.minY <= Self.dragAreaHeight else { return }
+        let element = Self.window(pid: pid, windowID: windowID)
+        if let element, AXBridge.isOnCloseButton(point, of: element) {
+            WindowWatcher.shared.closeButtonPressed(on: element)
+            return
+        }
+        guard wobblyOn, let screen = Self.screen(for: Geometry.axFrameToCocoa(bounds)) else { return }
         let pressed = Geometry.axFrameToCocoa(bounds)
         if let prefetch, prefetch.reused, prefetch.windowID == windowID,
            CACurrentMediaTime() - prefetch.time < 0.5 { return }
@@ -863,16 +884,14 @@ final class ForeignWobble {
                                 return DragImages(window: r.window, backdrop: r.backdrop, screen: screen,
                                                   others: others)
                             },
-                            element: Self.standardWindow(pid: pid, windowID: windowID))
+                            element: element.flatMap { AXBridge.isStandardWindow($0) ? $0 : nil })
     }
 
-    /// The Accessibility element of another app's standard window.
-    private static func standardWindow(pid: pid_t, windowID: CGWindowID) -> AXUIElement? {
+    /// The Accessibility element of another app's window.
+    private static func window(pid: pid_t, windowID: CGWindowID) -> AXUIElement? {
         var value: AnyObject?
         AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value)
-        return (value as? [AXUIElement])?.first {
-            AXBridge.windowID(for: $0) == windowID && AXBridge.isStandardWindow($0)
-        }
+        return (value as? [AXUIElement])?.first { AXBridge.windowID(for: $0) == windowID }
     }
 
     /// Before Accessibility reports it (which takes ~0.1 s, by when a fast
@@ -911,14 +930,13 @@ final class ForeignWobble {
         // it onto another).
         let cover = real.insetBy(dx: -Self.shadowCover - Self.inFlightReach,
                                  dy: -Self.shadowCover - Self.inFlightReach).integral
-        var mesh: WobblyMesh?
         let values = wobblyValues
-        mesh = WobblyMesh(image: images.window, frame: real, screen: drag.screen, cornerRadius: Self.cornerRadius,
-                          stiffness: values["stiffness"], friction: values["friction"],
-                          gridResolution: Int(values["gridResolution"]), minGridSize: values["minGridSize"],
-                          prepared: (images.windowTexture, images.backdrop, cover),
-                          onReady: {},
-                          onSettled: { [weak self] in self?.dragFinished(key, mesh) })
+        let mesh = WobblyMesh(image: images.window, frame: real, screen: drag.screen, cornerRadius: Self.cornerRadius,
+                              stiffness: values["stiffness"], friction: values["friction"],
+                              gridResolution: Int(values["gridResolution"]), minGridSize: values["minGridSize"],
+                              prepared: (images.windowTexture, images.backdrop, cover),
+                              onReady: {},
+                              onSettled: { [weak self] mesh in self?.dragFinished(key, mesh) })
         guard let mesh else { return cancelHeldDrag() }
         mesh.addBackdrops(Array(images.backdrops.dropFirst()), area: cover) {}
         mesh.holdWhenSettled = { [weak self] done in self?.placeDraggedWindow(done) }
@@ -994,7 +1012,7 @@ final class ForeignWobble {
         drag.mesh?.finishNow()
     }
 
-    private func dragFinished(_ key: AXElementKey, _ mesh: WobblyMesh?) {
+    private func dragFinished(_ key: AXElementKey, _ mesh: WobblyMesh) {
         guard let drag, drag.key == key, drag.mesh === mesh else { return }
         self.drag = nil
         busy.remove(key)
@@ -1069,7 +1087,11 @@ final class ForeignWobble {
                 return
             }
             let mesh = self.makeMesh(image: captured.window, frame: frame, screen: screen, windowID: windowID,
-                                     backdrop: (captured.backdrop, cover), onSettled: finished)
+                                     backdrop: (captured.backdrop, cover),
+                                     onSettled: { [weak self] mesh in
+                                         finished()
+                                         if self?.tracks[key]?.mesh === mesh { self?.tracks[key]?.mesh = nil }
+                                     })
             guard let mesh else {
                 self.apply(target, to: element, resizing: true, then: finished)
                 return
@@ -1215,14 +1237,13 @@ final class ForeignWobble {
             guard let self, let images, var track = self.tracks[key], track.samples.isEmpty,
                   track.mesh == nil, self.drag?.key != key, !self.busy.contains(key),
                   let ax = AXBridge.frame(of: element), Geometry.axFrameToCocoa(ax) == frame else { return }
-            var mesh: WobblyMesh?
-            mesh = self.makeMesh(image: images.window, frame: frame, screen: screen, windowID: windowID,
-                                 backdrop: (images.backdrop, cover),
-                                 onSettled: { [weak self] in
-                                     guard let self, let mesh, self.tracks[key]?.mesh === mesh else { return }
-                                     self.tracks[key]?.mesh = nil
-                                     self.tracks[key]?.meshFrame = nil
-                                 })
+            let mesh = self.makeMesh(image: images.window, frame: frame, screen: screen, windowID: windowID,
+                                     backdrop: (images.backdrop, cover),
+                                     onSettled: { [weak self] mesh in
+                                         guard let self, self.tracks[key]?.mesh === mesh else { return }
+                                         self.tracks[key]?.mesh = nil
+                                         self.tracks[key]?.meshFrame = nil
+                                     })
             track.mesh = mesh
             track.meshFrame = frame
             self.tracks[key] = track

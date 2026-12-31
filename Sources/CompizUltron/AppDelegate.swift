@@ -26,8 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func retryStartUntilPermitted() {
         Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { timer in
             guard PermissionsManager.isAccessibilityTrusted else { return }
-            Task {
-                guard await PermissionsManager.ensureScreenRecordingPermission() else { return }
+            // On the main thread, where the watcher's observers must be; and
+            // once, though an earlier tick may still be waiting here too.
+            Task { @MainActor in
+                guard await PermissionsManager.ensureScreenRecordingPermission(), timer.isValid else { return }
                 timer.invalidate()
                 WindowWatcher.shared.start()
             }
