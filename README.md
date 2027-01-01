@@ -100,19 +100,16 @@ leave alone, add it to the excluded apps and it never gets an effect.
 
 ## Install
 
-There's no ready-made download yet, so for now you build the app yourself. You need
-**macOS 14 or later** and Apple's Command Line Tools. If you don't have those, run
-`xcode-select --install` first. Then:
+You need a Mac with **Apple silicon** (M1 or newer) and **macOS 14 or later**.
 
-```sh
-git clone https://github.com/harishkr-git/compiz-ultron.git
-cd compiz-ultron
-./Scripts/build_app.sh
-open "Compiz Ultron.app"
-```
+1. Download the `.dmg` from the **[latest release](https://github.com/harishkr-git/compiz-ultron/releases/latest)**.
+   There's a `.zip` of the app there too, if you prefer.
+2. Open it and drag **Compiz Ultron** onto **Applications**.
+3. Open Compiz Ultron. macOS will say it can't check the app, because it isn't notarised by
+   Apple. Choose **Done**, go to **System Settings → Privacy & Security**, scroll down and
+   choose **Open Anyway**. You only need to do this once for each version.
 
-To keep it, drag **Compiz Ultron** into your Applications folder. To have it start with your
-Mac, add it in **System Settings → General → Login Items**.
+To have it start with your Mac, add it in **System Settings → General → Login Items**.
 
 ### The first time you open it
 
@@ -124,8 +121,20 @@ macOS asks for two permissions, and the app needs both:
 | **Screen Recording** | Taking the picture of the window that the effect plays on |
 
 Missed a prompt? Open Preferences from the flame in the menu bar, where there's a button for
-each. If nothing happens once both are on, quit Compiz Ultron and open it again. After you
-rebuild the app, macOS may treat it as a new one and ask again.
+each. If nothing happens once both are on, quit Compiz Ultron and open it again. After an
+update, macOS may treat it as a new app and ask again.
+
+### Or build it yourself
+
+You need Apple's Command Line Tools. If you don't have those, run `xcode-select --install`
+first. An app you build yourself opens without the warning.
+
+```sh
+git clone https://github.com/harishkr-git/compiz-ultron.git
+cd compiz-ultron
+./Scripts/build_app.sh
+open "Compiz Ultron.app"
+```
 
 ## Privacy
 

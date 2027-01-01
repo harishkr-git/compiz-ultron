@@ -109,6 +109,7 @@ Resources/Info.plist              app bundle Info.plist (LSUIElement = true)
 Resources/AppIcon.icns            app icon, drawn by Scripts/make_icon.swift
 Resources/BMW/                    Burn-My-Windows' own images (shards, dust, brush)
 Scripts/build_app.sh              build + bundle + ad-hoc codesign
+Scripts/make_release.sh           packs the app as a disk image and a zip for a release
 Scripts/make_icon.swift           draws the app icon (only needed after changing it)
 Scripts/bmw_translate.py          turns Burn-My-Windows' shaders into BMWShaderSource.swift
 Scripts/shot.sh                   self-screenshot helper, see Docs/EFFECT_DEVELOPMENT.md
@@ -145,18 +146,19 @@ isn't a draft or a pre-release. The repository has to be public for it to see an
 
 1. Raise `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist`, and
    commit and push that.
-2. Build the app and zip it:
+2. Make the disk image and the zip, which go in `dist/`:
 
    ```sh
-   ./Scripts/build_app.sh
-   ditto -c -k --keepParent "Compiz Ultron.app" Compiz-Ultron.zip
+   ./Scripts/make_release.sh
    ```
 
-3. Publish it, with the same number as the tag:
+3. Publish them, with the same number as the tag:
 
    ```sh
-   gh release create v0.2.0 Compiz-Ultron.zip --title "Compiz Ultron 0.2.0" --generate-notes
+   gh release create v0.2.0 dist/Compiz-Ultron-0.2.0-* --title "Compiz Ultron 0.2.0" --generate-notes
    ```
+
+The build is for the kind of Mac it's made on, and the file names say which.
 
 The app isn't notarised by Apple, so whoever downloads it has to allow it once in
 *System Settings → Privacy & Security* before it opens.

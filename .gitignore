@@ -2,6 +2,8 @@
 .build/
 # The assembled app bundle (Scripts/build_app.sh builds it)
 *.app/
+# The release downloads (Scripts/make_release.sh makes them)
+dist/
 # macOS Finder metadata
 .DS_Store
 # Another tool's activity log, not part of the app

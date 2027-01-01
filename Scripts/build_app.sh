@@ -22,6 +22,12 @@ rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
 cp "$BIN_PATH/CompizUltron" "$MACOS_DIR/CompizUltron"
+# The compiler leaves debugging records holding the paths, and so the user
+# name, of whoever built the app, and a search path for its own tools.
+strip -Sx "$MACOS_DIR/CompizUltron"
+otool -l "$MACOS_DIR/CompizUltron" | sed -n 's/^ *path \(\/Library\/Developer\/.*\) (offset.*/\1/p' | while read -r path; do
+    install_name_tool -delete_rpath "$path" "$MACOS_DIR/CompizUltron" 2>/dev/null
+done
 cp Resources/Info.plist "$CONTENTS/Info.plist"
 cp Resources/AppIcon.icns "$RESOURCES_DIR/AppIcon.icns"
 # Burn-My-Windows' images used by its ported effects (shards, dust, brush).
